@@ -6,8 +6,8 @@ Velmora is a native Android application built with Kotlin, with Java interoperab
 
 ## Current beta
 
-- Import a single CBZ/ZIP archive or multiple image files through Android's system document picker.
-- Extract supported images into private app storage; no broad storage permission is requested.
+- Import a single CBZ/ZIP or CBR/RAR archive, or multiple image files through Android's system document picker.
+- Extract supported images from ZIP and RAR archives into private app storage; no broad storage permission is requested.
 - Natural filename ordering for pages.
 - Persistent local library and last-read page.
 - Full-screen reader with swipe, edge-tap, and previous/next navigation.
