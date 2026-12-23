@@ -116,7 +116,7 @@ object MangaLibraryStore {
                 }
                 destination.absolutePath
             }
-            val title = firstName.substringBeforeLast('.', firstName).ifBlank { "Mangá importado" }
+            val title = if (archive) firstName.substringBeforeLast('.', firstName).ifBlank { "Mangá importado" } else "Mangá importado"
             MangaItem(id, title, pages).also { save(context, all(context) + it) }
         } catch (error: Exception) {
             directory.deleteRecursively()
