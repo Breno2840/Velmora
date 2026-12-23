@@ -1,15 +1,21 @@
 package com.breno2840.velmora
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
@@ -20,8 +26,20 @@ class ReaderActivity : Activity() {
     private lateinit var image: ImageView
     private lateinit var topBar: View
     private lateinit var bottomBar: View
+    private lateinit var pageCounter: TextView
     private var page = 0
     private var downX = 0f
+    private var downY = 0f
+    private var rtl = false
+    private var tapNavigation = true
+    private var swipeNavigation = true
+    private var showPageIndicator = true
+    private var keepScreenOn = false
+    private var fitMode = FIT_SCREEN
+
+    private val preferences by lazy {
+        getSharedPreferences("velmora_reader_${manga.id}", MODE_PRIVATE)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,24 +47,47 @@ class ReaderActivity : Activity() {
         window.navigationBarColor = Color.BLACK
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+
         val id = intent.getStringExtra(EXTRA_ID) ?: run { finish(); return }
         manga = MangaLibraryStore.find(this, id) ?: run { finish(); return }
         if (manga.pageFiles.isEmpty()) { finish(); return }
-        page = manga.lastPage.coerceIn(0, manga.pageFiles.lastIndex)
+
+        rtl = preferences.getBoolean(KEY_RTL, false)
+        tapNavigation = preferences.getBoolean(KEY_TAP, true)
+        swipeNavigation = preferences.getBoolean(KEY_SWIPE, true)
+        showPageIndicator = preferences.getBoolean(KEY_COUNTER, true)
+        keepScreenOn = preferences.getBoolean(KEY_KEEP_SCREEN_ON, false)
+        fitMode = preferences.getInt(KEY_FIT, FIT_SCREEN).coerceIn(FIT_SCREEN, ORIGINAL_SIZE)
+        if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val savedPage = manga.lastPage
+        page = if (manga.hasProgress) savedPage.coerceIn(0, manga.pageFiles.lastIndex)
+            else if (rtl) manga.pageFiles.lastIndex else 0
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setOnTouchListener { _, event ->
                 when (event.action) {
-                    MotionEvent.ACTION_DOWN -> { downX = event.x; true }
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                        true
+                    }
                     MotionEvent.ACTION_UP -> {
-                        val delta = event.x - downX
-                        if (abs(delta) > dp(48)) {
-                            if (delta < 0) nextPage() else previousPage()
-                        } else if (event.x < width * 0.32f) previousPage()
-                        else if (event.x > width * 0.68f) nextPage()
-                        else toggleBars()
+                        val dx = event.x - downX
+                        val dy = event.y - downY
+                        if (abs(dx) > dp(48) && abs(dx) > abs(dy)) {
+                            if (swipeNavigation) {
+                                if ((!rtl && dx < 0) || (rtl && dx > 0)) nextPage() else previousPage()
+                            }
+                        } else if (abs(dx) < dp(24) && abs(dy) < dp(24)) {
+                            if (tapNavigation && event.x < width * 0.32f) {
+                                if (rtl) nextPage() else previousPage()
+                            } else if (tapNavigation && event.x > width * 0.68f) {
+                                if (rtl) previousPage() else nextPage()
+                            } else toggleBars()
+                        }
                         true
                     }
                     else -> true
@@ -54,25 +95,41 @@ class ReaderActivity : Activity() {
             }
         }
         root.addView(image, FrameLayout.LayoutParams(-1, -1))
+
         val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(14)); setBackgroundColor(0x99000000.toInt())
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(14), dp(12))
+            setBackgroundColor(0x99000000.toInt())
         }
         val back = TextView(this).apply {
             text = "‹"; textSize = 32f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
             text = manga.title; textSize = 14f; setTextColor(Color.WHITE); maxLines = 1
         }
-        top.addView(back, LinearLayout.LayoutParams(dp(42), -2))
+        pageCounter = TextView(this).apply {
+            setTextColor(Color.WHITE); textSize = 12f
+            setPadding(dp(8), 0, dp(12), 0)
+        }
+        val settings = TextView(this).apply {
+            text = "⚙"; textSize = 22f; setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = "Configurações do leitor"
+            setOnClickListener { showReaderSettings() }
+        }
+        top.addView(back, LinearLayout.LayoutParams(dp(42), dp(44)))
         top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        val count = TextView(this).apply { setTextColor(Color.WHITE); textSize = 12f; tag = "page_counter" }
-        top.addView(count)
+        top.addView(pageCounter)
+        top.addView(settings, LinearLayout.LayoutParams(dp(42), dp(44)))
         topBar = top
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+
         val bottom = LinearLayout(this).apply {
-            gravity = Gravity.CENTER; setPadding(dp(18), dp(12), dp(18), dp(18))
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(18), dp(16))
             setBackgroundColor(0x99000000.toInt())
         }
         bottom.addView(control("‹") { previousPage() }, LinearLayout.LayoutParams(dp(64), dp(44)))
@@ -80,33 +137,169 @@ class ReaderActivity : Activity() {
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
+        applyReaderAppearance()
         renderPage()
     }
 
     private fun renderPage() {
+        val path = manga.pageFiles[page]
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(manga.pageFiles[page], bounds)
+        BitmapFactory.decodeFile(path, bounds)
         var sample = 1
         while (bounds.outWidth / sample > 1800 || bounds.outHeight / sample > 1800) sample *= 2
-        image.setImageBitmap(BitmapFactory.decodeFile(manga.pageFiles[page],
+        image.setImageBitmap(BitmapFactory.decodeFile(path,
             BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }))
-        (topBar as LinearLayout).findViewWithTag<TextView>("page_counter").text =
-            "${page + 1} / ${manga.pageFiles.size}"
+        val readingPosition = if (rtl) manga.pageFiles.size - page else page + 1
+        pageCounter.text = "$readingPosition / ${manga.pageFiles.size}"
+        pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
         MangaLibraryStore.updateProgress(this, manga.id, page)
     }
 
-    private fun nextPage() { if (page < manga.pageFiles.lastIndex) { page++; renderPage() } }
-    private fun previousPage() { if (page > 0) { page--; renderPage() } }
+    private fun nextPage() {
+        val target = if (rtl) page - 1 else page + 1
+        if (target in manga.pageFiles.indices) { page = target; renderPage() }
+    }
+
+    private fun previousPage() {
+        val target = if (rtl) page + 1 else page - 1
+        if (target in manga.pageFiles.indices) { page = target; renderPage() }
+    }
+
+    private fun applyReaderAppearance() {
+        image.scaleType = if (fitMode == ORIGINAL_SIZE) ImageView.ScaleType.CENTER else ImageView.ScaleType.FIT_CENTER
+        pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
+        if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val controls = bottomBar as? LinearLayout ?: return
+        if (controls.childCount >= 2) {
+            (controls.getChildAt(0) as TextView).text = if (rtl) "›" else "‹"
+            (controls.getChildAt(1) as TextView).text = if (rtl) "‹" else "›"
+        }
+    }
+
+    private fun showReaderSettings() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(12))
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = false; addView(content) }
+
+        content.addView(sectionTitle("DIREÇÃO DE LEITURA"))
+        val direction = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        val ltrOption = radio("Esquerda para direita", !rtl)
+        val rtlOption = radio("Direita para esquerda", rtl)
+        direction.addView(ltrOption); direction.addView(rtlOption)
+        content.addView(direction)
+
+        content.addView(sectionTitle("APARÊNCIA DA PÁGINA"))
+        val fit = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        val fitScreen = radio("Ajustar à tela", fitMode == FIT_SCREEN)
+        val original = radio("Tamanho original", fitMode == ORIGINAL_SIZE)
+        fit.addView(fitScreen); fit.addView(original)
+        content.addView(fit)
+
+        content.addView(sectionTitle("CONTROLES"))
+        val tapSwitch = settingSwitch("Toque nas laterais para navegar", tapNavigation)
+        val swipeSwitch = settingSwitch("Deslizar para avançar ou voltar", swipeNavigation)
+        val counterSwitch = settingSwitch("Mostrar número da página", showPageIndicator)
+        val screenSwitch = settingSwitch("Manter a tela ligada durante a leitura", keepScreenOn)
+        content.addView(tapSwitch); content.addView(swipeSwitch)
+        content.addView(counterSwitch); content.addView(screenSwitch)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Configurações do leitor")
+            .setView(scroll)
+            .setPositiveButton("Concluir", null)
+            .create()
+
+        direction.setOnCheckedChangeListener { _, checkedId ->
+            val newRtl = checkedId == rtlOption.id
+            if (newRtl != rtl) {
+                rtl = newRtl
+                preferences.edit().putBoolean(KEY_RTL, rtl).apply()
+                if (manga.hasProgress) {
+                    page = page.coerceIn(manga.pageFiles.indices)
+                } else {
+                    page = if (rtl) manga.pageFiles.lastIndex else 0
+                }
+                applyReaderAppearance()
+                renderPage()
+            }
+        }
+        fit.setOnCheckedChangeListener { _, checkedId ->
+            fitMode = if (checkedId == original.id) ORIGINAL_SIZE else FIT_SCREEN
+            preferences.edit().putInt(KEY_FIT, fitMode).apply()
+            applyReaderAppearance()
+        }
+        tapSwitch.setOnCheckedChangeListener { _, checked ->
+            tapNavigation = checked
+            preferences.edit().putBoolean(KEY_TAP, checked).apply()
+        }
+        swipeSwitch.setOnCheckedChangeListener { _, checked ->
+            swipeNavigation = checked
+            preferences.edit().putBoolean(KEY_SWIPE, checked).apply()
+        }
+        counterSwitch.setOnCheckedChangeListener { _, checked ->
+            showPageIndicator = checked
+            preferences.edit().putBoolean(KEY_COUNTER, checked).apply()
+            pageCounter.visibility = if (checked) View.VISIBLE else View.GONE
+        }
+        screenSwitch.setOnCheckedChangeListener { _, checked ->
+            keepScreenOn = checked
+            preferences.edit().putBoolean(KEY_KEEP_SCREEN_ON, checked).apply()
+            applyReaderAppearance()
+        }
+        dialog.show()
+    }
+
+    private fun sectionTitle(value: String) = TextView(this).apply {
+        text = value
+        textSize = 11f
+        letterSpacing = 0.08f
+        setTextColor(0xFFBFA58C.toInt())
+        setPadding(0, dp(18), 0, dp(8))
+    }
+
+    private fun radio(value: String, checked: Boolean) = RadioButton(this).apply {
+        id = View.generateViewId()
+        text = value
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        isChecked = checked
+        setPadding(0, dp(5), 0, dp(5))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun settingSwitch(value: String, checked: Boolean) = Switch(this).apply {
+        text = value
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        isChecked = checked
+        setPadding(0, dp(7), 0, dp(7))
+    }
+
     private fun toggleBars() {
         val show = topBar.visibility != View.VISIBLE
         topBar.visibility = if (show) View.VISIBLE else View.GONE
         bottomBar.visibility = if (show) View.VISIBLE else View.GONE
     }
+
     private fun control(symbol: String, action: () -> Unit) = TextView(this).apply {
         text = symbol; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
         setOnClickListener { action() }
     }
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    companion object { const val EXTRA_ID = "manga_id" }
+    companion object {
+        const val EXTRA_ID = "manga_id"
+        private const val FIT_SCREEN = 0
+        private const val ORIGINAL_SIZE = 1
+        private const val KEY_RTL = "direction_rtl"
+        private const val KEY_TAP = "tap_navigation"
+        private const val KEY_SWIPE = "swipe_navigation"
+        private const val KEY_COUNTER = "show_page_counter"
+        private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+        private const val KEY_FIT = "fit_mode"
+    }
 }
