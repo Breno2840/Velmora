@@ -50,7 +50,7 @@ object MangaLibraryStore {
         val directory = File(context.filesDir, "library/$id").apply { mkdirs() }
         val candidates = mutableListOf<Pair<String, File>>()
         var totalBytes = 0L
-        try {
+        return try {
             if (archive) {
                 require(uris.size == 1) { "Importe um arquivo ZIP/CBZ por vez." }
                 context.contentResolver.openInputStream(uris.first())?.use { raw ->
