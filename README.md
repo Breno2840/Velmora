@@ -2,7 +2,7 @@
 
 **A focused, offline-first manga reader for Android.**
 
-Velmora is being built as a native Android application with Kotlin as its primary language and Java interoperability where it provides a concrete benefit. The first release is focused on a reliable reading foundation before advanced page-turn rendering.
+Velmora is a native Android application with Kotlin as its primary language and Java interoperability where it provides a concrete benefit. The first beta prioritizes a reliable reading foundation before advanced page-turn rendering.
 
 ## Product direction
 
@@ -11,9 +11,9 @@ Velmora is being built as a native Android application with Kotlin as its primar
 - Immersive reader with configurable reading direction and page layout.
 - Offline-first library and reading progress.
 - Careful memory use through bounded image decoding and caching.
-- Custom page-curl rendering is planned as a separate rendering layer, not coupled to reading-position state.
+- Custom page-curl rendering kept separate from reading-position state.
 
-## First beta scope
+## First beta roadmap
 
 1. Native Android project and Material 3 foundation.
 2. Responsive library screen with a featured-cover carousel and empty state.
@@ -25,18 +25,29 @@ Velmora is being built as a native Android application with Kotlin as its primar
 ## Technology
 
 - Kotlin-first Android application, with Java interoperability.
-- AndroidX and Material 3.
-- Gradle Kotlin DSL.
+- Android Gradle Plugin 9.4.0 with built-in Kotlin support.
+- Gradle 9.6.0, JDK 17, compile SDK 37, minimum Android 6.0 (API 23).
+- AndroidX and Material Components.
 - Native Android rendering APIs for the reader.
 
 ## Build
 
-Open the project in Android Studio and allow Gradle sync. Build the debug variant with:
+The GitHub Actions workflow builds the debug APK using Gradle 9.6.0 and JDK 17.
+
+For a local command-line build, install Gradle 9.6.0 and run:
 
 ```bash
-./gradlew assembleDebug
+gradle assembleDebug
 ```
+
+The repository currently includes the pinned Wrapper distribution configuration; the standard Wrapper launcher files still need to be generated once from a trusted Gradle 9.6.0 installation:
+
+```bash
+gradle wrapper --gradle-version 9.6.0 --distribution-type bin
+```
+
+After that, use `./gradlew assembleDebug`.
 
 ## Status
 
-Early foundation. The project is not yet a feature-complete reader and has not been validated on physical devices.
+Early foundation. The library screen is a visual starting point; manga import, real cover extraction, persistent library data, reader navigation, and page-turn animation are not implemented yet. No physical-device build has been verified yet.
