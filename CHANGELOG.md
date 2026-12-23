@@ -17,16 +17,29 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Estado atual
 
-- Versão: `0.1.0-beta05`.
+- Versão: `0.1.0-beta06`.
 - Plataforma: Android nativo (Kotlin).
 - `minSdk`: 23.
 - Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
-- Leitor atual: páginas de imagem, navegação por toque/deslize e progresso salvo.
+- Leitor atual: páginas de imagem, painel de configurações, navegação LTR/RTL, opções de exibição e progresso salvo.
 - **Última compilação:** GitHub Actions concluído com sucesso para a correção de RAR grande.
 - **Artefato gerado:** `velmora-debug` — workflow run `51457455788`.
 - **Teste pendente:** repetir a importação do RAR de aproximadamente 600 MB em um aparelho real. A compilação bem-sucedida não substitui esse teste.
 
 ## Histórico de versões
+
+### 0.1.0-beta06 — Configurações premium do leitor
+
+- Adicionado painel de configurações acessível durante a leitura, sem sair da publicação.
+- Direção de leitura por publicação: esquerda para direita (LTR) ou direita para esquerda (RTL).
+- No modo RTL, a leitura começa pela última imagem quando ainda não existe progresso salvo e segue em direção à primeira; no modo LTR, começa pela primeira e avança.
+- Gestos de deslizar e toques nas laterais respeitam a direção escolhida.
+- Adicionadas opções para ajustar a página à tela ou exibi-la em tamanho original.
+- Adicionadas opções para ativar/desativar navegação por toque, navegação por gesto e indicador de página.
+- Opção para manter a tela ligada durante a leitura.
+- Preferências do leitor salvas individualmente por publicação.
+- Progresso agora distingue uma publicação ainda não iniciada de uma publicação já aberta, mantendo compatibilidade com os dados anteriores.
+- Biblioteca diferencia títulos ainda não iniciados daqueles com progresso salvo.
 
 ### 0.1.0-beta05 — Progresso de importação e prevenção de duplicados
 
@@ -72,7 +85,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 4. Melhorar a biblioteca: capas reais, estante/carrossel e identificação do tipo de publicação.
 5. Preparar a arquitetura universal de publicações antes de adicionar EPUB e PDF.
 6. Adicionar agrupamento por pastas e capítulos.
-7. Evoluir as opções de leitura e, posteriormente, avaliar o efeito de virada de página 3D.
+7. Refinar visualmente o painel de leitura, validar os comportamentos RTL/LTR em aparelhos reais e, posteriormente, avaliar o efeito de virada de página 3D.
 
 ## Limites e observações da beta
 
