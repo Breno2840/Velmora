@@ -2,6 +2,12 @@
 
 All notable project changes are documented here.
 
+## 0.2.0-beta03 — CBR/RAR support
+
+- Added RAR archive extraction for CBR and RAR manga files, including RAR5 support through Junrar.
+- Kept archive extraction inside private app storage and enforced page/import size limits while reading entries.
+- Updated the import guidance to list CBR/RAR alongside CBZ/ZIP.
+
 ## 0.2.0-beta02 — Import and reader
 
 - Added CBZ/ZIP archive import through Android's Storage Access Framework.
