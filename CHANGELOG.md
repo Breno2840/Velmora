@@ -1,34 +1,72 @@
-# Changelog
+# Velmora — Histórico e acompanhamento
 
-All notable project changes are documented here.
+Este arquivo é o registro principal das versões, decisões e testes do projeto. Atualizar este documento a cada mudança relevante para manter o desenvolvimento organizado.
 
-## 0.1.0-beta04 — Large RAR import stability
+## Visão do projeto
 
-- Avoided Junrar's memory-heavy InputStream archive cache by staging RAR files to disk and opening them with random file access.
-- Increased the compressed archive and extracted-content limits to 1 GB, while retaining the 40 MB per-image safety limit.
-- Delete the temporary RAR file after extraction or failure.
+O Velmora será uma biblioteca digital universal, não limitada a mangás.
 
+- **Mangás:** CBR, CBZ, RAR, ZIP e imagens.
+- **HQs e quadrinhos:** leitura com direção ocidental (esquerda para direita).
+- **Livros digitais:** EPUB e PDF.
+- **Revistas e artbooks:** documentos e publicações baseadas em páginas.
+- **Biblioteca unificada:** uma coleção organizada, com capas e progresso de leitura.
+- **Offline-first:** arquivos locais, sem depender de servidores.
 
-## 0.2.0-beta03 — CBR/RAR support
+Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A beta inicial prioriza importação, ordenação, leitura e salvamento do progresso.
 
-- Added RAR archive extraction for CBR and RAR manga files, including RAR5 support through Junrar.
-- Kept archive extraction inside private app storage and enforced page/import size limits while reading entries.
-- Updated the import guidance to list CBR/RAR alongside CBZ/ZIP.
+## Estado atual
 
-## 0.2.0-beta02 — Import and reader
+- Versão: `0.1.0-beta04`.
+- Plataforma: Android nativo (Kotlin).
+- `minSdk`: 23.
+- Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
+- Leitor atual: páginas de imagem, navegação por toque/deslize e progresso salvo.
+- **Última compilação:** GitHub Actions concluído com sucesso para a correção de RAR grande.
+- **Artefato gerado:** `velmora-debug` — workflow run `51457455788`.
+- **Teste pendente:** repetir a importação do RAR de aproximadamente 600 MB em um aparelho real. A compilação bem-sucedida não substitui esse teste.
 
-- Added CBZ/ZIP archive import through Android's Storage Access Framework.
-- Added multi-image import for JPG, JPEG, PNG, WebP, and BMP.
-- Added natural page ordering and validation of image files.
-- Added private app storage for imported pages and persistent library metadata.
-- Added a full-screen reader with swipe, edge-tap, and previous/next controls.
-- Added automatic reading-position persistence.
-- Added image decode downsampling and import size limits for device safety.
-- Updated documentation to reflect the working beta scope.
+## Histórico de versões
 
-### Still planned
+### 0.1.0-beta04 — Estabilidade na importação de RAR grande
 
-- Folder-tree import and chapter grouping.
-- Real cover thumbnails and a more expressive populated-library carousel.
-- Reading settings and realistic 3D page curl.
-- Automated tests and physical-device verification.
+- Evitada a abertura de RAR por `InputStream` no Junrar, que pode manter o arquivo compactado em memória.
+- O RAR agora é copiado em blocos para um arquivo temporário no armazenamento privado e aberto por acesso a arquivo.
+- Limite do arquivo compactado aumentado para 1 GB.
+- Limite do conteúdo extraído aumentado para 1 GB.
+- Mantido o limite de 40 MB por imagem e o máximo de 2.000 páginas.
+- Arquivo RAR temporário removido após a extração ou em caso de falha.
+- Compilação Android validada pelo GitHub Actions; teste físico ainda pendente.
+
+### 0.1.0-beta03 — Suporte a CBR/RAR
+
+- Adicionada extração de arquivos CBR e RAR com Junrar.
+- Mantida a importação de CBZ/ZIP e imagens.
+- Atualizadas as mensagens da biblioteca e a documentação para listar os formatos.
+
+### 0.1.0-beta02 — Fundação do leitor
+
+- Importação de CBZ/ZIP pelo Android Storage Access Framework.
+- Importação de múltiplas imagens JPG, JPEG, PNG, WebP e BMP.
+- Ordenação natural das páginas e validação dos arquivos de imagem.
+- Armazenamento privado das páginas importadas e metadados persistentes da biblioteca.
+- Leitor em tela cheia com deslize, toque nas laterais e controles anterior/próxima.
+- Salvamento automático da posição de leitura.
+- Redimensionamento de imagens na decodificação e limites de segurança na importação.
+
+## Próximas etapas
+
+1. Testar a beta04 com o RAR real de aproximadamente 600 MB e confirmar que a importação termina sem fechar o app.
+2. Verificar ordem das páginas, abertura do título e persistência do progresso após fechar e reabrir o Velmora.
+3. Melhorar a biblioteca: capas reais, estante/carrossel e identificação do tipo de publicação.
+4. Preparar a arquitetura universal de publicações antes de adicionar EPUB e PDF.
+5. Adicionar agrupamento por pastas e capítulos.
+6. Evoluir as opções de leitura e, posteriormente, avaliar o efeito de virada de página 3D.
+
+## Limites e observações da beta
+
+- O limite atual de importação RAR é 1 GB para o arquivo compactado e 1 GB para o conteúdo extraído; cada imagem pode ter até 40 MB.
+- A importação exige espaço livre para o arquivo temporário e as páginas extraídas.
+- Arquivos RAR protegidos por senha ainda não são suportados.
+- Os limites e o comportamento com arquivos grandes precisam ser confirmados em aparelhos reais.
+- EPUB, PDF, capas reais e agrupamento por capítulos ainda não estão implementados.
