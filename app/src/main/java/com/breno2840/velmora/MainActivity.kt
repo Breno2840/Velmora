@@ -98,7 +98,7 @@ class MainActivity : Activity() {
             library.addView(label("Sua biblioteca ainda está vazia", 19, textColor, true).apply {
                 setPadding(0, dp(12), 0, dp(6))
             })
-            library.addView(label("Importe um arquivo CBZ, ZIP ou selecione imagens para começar.", 14, muted, false))
+            library.addView(label("Importe um arquivo CBZ, CBR, ZIP, RAR ou selecione imagens para começar.", 14, muted, false))
             return
         }
         items.forEach { manga ->
