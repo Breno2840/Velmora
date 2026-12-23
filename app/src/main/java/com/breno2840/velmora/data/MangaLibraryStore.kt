@@ -13,7 +13,7 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
-data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0, val contentHash: String = "")
+data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0, val contentHash: String = "", val hasProgress: Boolean = false)
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
 
@@ -37,7 +37,7 @@ object MangaLibraryStore {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val pages = item.optJSONArray("pages") ?: JSONArray()
                 MangaItem(item.optString("id"), item.optString("title", "Mangá"),
-                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0), item.optString("contentHash", ""))
+                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0), item.optString("contentHash", ""), item.optBoolean("hasProgress", false))
             }
         }.getOrDefault(emptyList())
     }
@@ -46,7 +46,7 @@ object MangaLibraryStore {
 
     fun updateProgress(context: Context, id: String, page: Int) {
         save(context, all(context).map {
-            if (it.id == id) it.copy(lastPage = page.coerceIn(0, (it.pageFiles.size - 1).coerceAtLeast(0))) else it
+            if (it.id == id) it.copy(lastPage = page.coerceIn(0, (it.pageFiles.size - 1).coerceAtLeast(0)), hasProgress = true) else it
         })
     }
 
@@ -236,7 +236,7 @@ object MangaLibraryStore {
             val pages = JSONArray()
             manga.pageFiles.forEach(pages::put)
             array.put(JSONObject().put("id", manga.id).put("title", manga.title)
-                .put("pages", pages).put("lastPage", manga.lastPage).put("contentHash", manga.contentHash))
+                .put("pages", pages).put("lastPage", manga.lastPage).put("contentHash", manga.contentHash).put("hasProgress", manga.hasProgress))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, array.toString()).apply()
     }
