@@ -10,7 +10,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.ImageView
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -27,6 +30,7 @@ class ReaderActivity : Activity() {
     private lateinit var topBar: View
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
+    private lateinit var pageSeekBar: SeekBar
     private var page = 0
     private var sessionStartedWithProgress = false
     private var navigatedThisSession = false
@@ -116,6 +120,9 @@ class ReaderActivity : Activity() {
         pageCounter = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 12f
             setPadding(dp(8), 0, dp(12), 0)
+            isClickable = true
+            contentDescription = "Ir para uma página específica"
+            setOnClickListener { showGoToPageDialog() }
         }
         val settings = TextView(this).apply {
             text = "⚙"; textSize = 22f; setTextColor(Color.WHITE)
@@ -131,12 +138,44 @@ class ReaderActivity : Activity() {
         root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         val bottom = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(18), dp(10), dp(18), dp(16))
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(12))
             setBackgroundColor(0x99000000.toInt())
         }
-        bottom.addView(control("‹") { previousPage() }, LinearLayout.LayoutParams(dp(64), dp(44)))
-        bottom.addView(control("›") { nextPage() }, LinearLayout.LayoutParams(dp(64), dp(44)))
+        pageSeekBar = SeekBar(this).apply {
+            max = (manga.pageFiles.size - 1).coerceAtLeast(0)
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFBFA58C.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        page = if (rtl) manga.pageFiles.lastIndex - progress else progress
+                        updatePageCounter()
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    page = if (rtl) manga.pageFiles.lastIndex - seekBar.progress else seekBar.progress
+                    navigatedThisSession = true
+                    renderPage()
+                }
+            })
+        }
+        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(34)))
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        actions.addView(control("Início") { goToFirstPage() },
+            LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(control("‹") { previousPage() },
+            LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(control("›") { nextPage() },
+            LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(control("Fim") { goToLastPage() },
+            LinearLayout.LayoutParams(0, dp(44), 1f))
+        bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(44)))
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
@@ -152,10 +191,63 @@ class ReaderActivity : Activity() {
         while (bounds.outWidth / sample > 1800 || bounds.outHeight / sample > 1800) sample *= 2
         image.setImageBitmap(BitmapFactory.decodeFile(path,
             BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }))
-        val readingPosition = if (rtl) manga.pageFiles.size - page else page + 1
-        pageCounter.text = "$readingPosition / ${manga.pageFiles.size}"
+        updatePageCounter()
+        pageSeekBar.progress = if (rtl) manga.pageFiles.lastIndex - page else page
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
         MangaLibraryStore.updateProgress(this, manga.id, page)
+    }
+
+    private fun updatePageCounter() {
+        val readingPosition = if (rtl) manga.pageFiles.size - page else page + 1
+        pageCounter.text = "$readingPosition / ${manga.pageFiles.size}"
+    }
+
+    private fun goToFirstPage() {
+        page = if (rtl) manga.pageFiles.lastIndex else 0
+        navigatedThisSession = true
+        renderPage()
+    }
+
+    private fun goToLastPage() {
+        page = if (rtl) 0 else manga.pageFiles.lastIndex
+        navigatedThisSession = true
+        renderPage()
+    }
+
+    private fun showGoToPageDialog() {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            hint = "1 a ${manga.pageFiles.size}"
+            setText((if (rtl) manga.pageFiles.size - page else page + 1).toString())
+            setSelection(text.length)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(input, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Ir para página")
+            .setMessage("Digite um número entre 1 e ${manga.pageFiles.size}.")
+            .setView(container)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Ir", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val requested = input.text.toString().toIntOrNull()
+                if (requested == null || requested !in 1..manga.pageFiles.size) {
+                    input.error = "Escolha uma página válida"
+                    return@setOnClickListener
+                }
+                page = if (rtl) manga.pageFiles.size - requested else requested - 1
+                navigatedThisSession = true
+                renderPage()
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     private fun nextPage() {
@@ -173,11 +265,10 @@ class ReaderActivity : Activity() {
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
         if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val controls = bottomBar as? LinearLayout ?: return
-        if (controls.childCount >= 2) {
-            (controls.getChildAt(0) as TextView).text = if (rtl) "›" else "‹"
-            (controls.getChildAt(1) as TextView).text = if (rtl) "‹" else "›"
+        if (::pageSeekBar.isInitialized) {
+            pageSeekBar.progress = if (rtl) manga.pageFiles.lastIndex - page else page
         }
+        updatePageCounter()
     }
 
     private fun showReaderSettings() {
