@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Velmora" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/velmora_primary</item>
+        <item name="colorOnPrimary">@color/velmora_on_primary</item>
+        <item name="android:colorAccent">@color/velmora_primary</item>
+        <item name="android:statusBarColor">@color/velmora_background</item>
+        <item name="android:navigationBarColor">@color/velmora_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/velmora_background</item>
+    </style>
+</resources>
