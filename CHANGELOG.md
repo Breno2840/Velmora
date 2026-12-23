@@ -4,15 +4,17 @@ All notable project changes are documented here.
 
 ## 0.1.0-beta01 — Foundation
 
-- Created the native Android project structure.
+- Created the native Android project structure and application identity.
 - Added a Kotlin-first application with Java interoperability.
 - Added the first mobile-first library screen with a large featured-cover carousel and empty state.
-- Added the initial theme, app identity, and project documentation.
+- Added the initial dark Material 3 theme and a custom Velmora vector icon.
 - Added a Java natural filename comparator as the first building block for stable page ordering.
+- Added a GitHub Actions workflow for debug APK builds.
+- Tuned Gradle memory and worker settings for modest development machines.
 
 ### Not included yet
 
 - Manga archive import and extraction.
 - Real cover extraction and library persistence.
 - Reader screen, progress persistence, and page-turn animation.
-- Automated tests and verified device builds.
+- Automated tests and a verified successful device build.
