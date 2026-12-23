@@ -1,6 +1,10 @@
 package com.breno2840.velmora
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.ProgressDialog
+import android.os.Build
+import android.os.Environment
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,6 +18,10 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ImportProgress
@@ -32,6 +40,7 @@ class MainActivity : Activity() {
     private lateinit var importStatus: LinearLayout
     private lateinit var importStatusText: TextView
     private lateinit var importButton: MaterialButton
+    private var pendingUpdateApk: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,7 +110,7 @@ class MainActivity : Activity() {
         }
         nav.addView(navItem("⌂", "Início", true), LinearLayout.LayoutParams(0, dp(54), 1f))
         nav.addView(navItem("▤", "Coleção", false), LinearLayout.LayoutParams(0, dp(54), 1f))
-        nav.addView(navItem("⚙", "Ajustes", false), LinearLayout.LayoutParams(0, dp(54), 1f))
+        nav.addView(navItem("⚙", "Ajustes", false).apply { setOnClickListener { showAppSettings() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
         root.addView(nav)
         return root
     }
@@ -145,6 +154,126 @@ class MainActivity : Activity() {
             card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
             card.addView(label("›", 27, muted, false))
             library.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        }
+    }
+
+
+    private fun showAppSettings() {
+        AlertDialog.Builder(this)
+            .setTitle("Velmora")
+            .setItems(arrayOf("Verificar atualizações", "Sobre o aplicativo")) { _, which ->
+                if (which == 0) checkForUpdates(silent = false)
+                else AlertDialog.Builder(this)
+                    .setTitle("Velmora")
+                    .setMessage("Biblioteca e leitor digital offline.\n\nVersão ${BuildConfig.VERSION_NAME}")
+                    .setPositiveButton("Fechar", null)
+                    .show()
+            }
+            .show()
+    }
+
+    private fun checkForUpdates(silent: Boolean) {
+        Thread {
+            val update = try { UpdateChecker.checkLatest() } catch (_: Exception) { null }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (update == null) {
+                    if (!silent) Toast.makeText(this, "Não foi possível verificar atualizações agora.", Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("Atualização disponível")
+                    .setMessage("Velmora ${update.versionName}\n\n${update.notes.ifBlank { "Uma nova versão está disponível." }}\n\nDeseja baixar e instalar agora?")
+                    .setNegativeButton("Depois", null)
+                    .setPositiveButton("Atualizar") { _, _ -> downloadUpdate(update) }
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun downloadUpdate(update: AvailableUpdate) {
+        val progress = ProgressDialog(this).apply {
+            setTitle("Atualizando Velmora")
+            setMessage("Preparando download…")
+            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+            isIndeterminate = true
+            setCancelable(false)
+            show()
+        }
+        Thread {
+            val destination = File(cacheDir, "velmora-update.apk")
+            try {
+                UpdateChecker.download(update.downloadUrl, destination) { downloaded, total ->
+                    runOnUiThread {
+                        if (!isFinishing && progress.isShowing) {
+                            if (total > 0L) {
+                                progress.isIndeterminate = false
+                                progress.max = 100
+                                progress.progress = ((downloaded * 100L) / total).toInt()
+                                progress.setMessage("Baixando atualização… ${downloaded / 1024} KB de ${total / 1024} KB")
+                            } else {
+                                progress.isIndeterminate = true
+                                progress.setMessage("Baixando atualização…")
+                            }
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (!isFinishing) {
+                        progress.dismiss()
+                        pendingUpdateApk = destination
+                        installOrRequestPermission()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing) {
+                        progress.dismiss()
+                        Toast.makeText(this, error.message ?: "Falha ao baixar a atualização.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun installOrRequestPermission() {
+        val apk = pendingUpdateApk ?: return
+        if (!apk.exists()) {
+            pendingUpdateApk = null
+            Toast.makeText(this, "O arquivo de atualização não foi encontrado.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this)
+                .setTitle("Permitir instalação")
+                .setMessage("Ative a permissão para o Velmora instalar atualizações baixadas por você. O Android ainda pedirá sua confirmação na instalação.")
+                .setNegativeButton("Agora não", null)
+                .setPositiveButton("Abrir configurações") { _, _ ->
+                    startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")))
+                }
+                .show()
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apk)
+            val install = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(install)
+            pendingUpdateApk = null
+        } catch (error: Exception) {
+            Toast.makeText(this, error.message ?: "Não foi possível abrir o instalador.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::library.isInitialized) refreshLibrary()
+        if (pendingUpdateApk != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.canRequestPackageInstalls()) {
+            installOrRequestPermission()
         }
     }
 
