@@ -17,7 +17,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Estado atual
 
-- Versão: `0.1.0-beta08`.
+- Versão: `0.1.0-beta09`.
 - Plataforma: Android nativo (Kotlin).
 - `minSdk`: 23.
 - Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
@@ -27,6 +27,13 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - **Teste pendente:** repetir a importação do RAR de aproximadamente 600 MB em um aparelho real. A compilação bem-sucedida não substitui esse teste.
 
 ## Histórico de versões
+
+### 0.1.0-beta09 — Ajuste da área segura da interface
+
+- Corrigido o posicionamento da navegação inferior para respeitar a área ocupada pelos botões/gestos de navegação do Android.
+- A barra inferior agora se mantém acima da navegação do sistema, com o fundo estendido de forma consistente até a borda inferior.
+- Aplicado tratamento das barras do sistema na tela principal para evitar que conteúdo e opções fiquem encobertos.
+
 
 ### 0.1.0-beta08 — Navegação direta entre páginas
 
