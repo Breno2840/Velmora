@@ -167,11 +167,20 @@ class MainActivity : Activity() {
 
     private fun checkForUpdates(silent: Boolean) {
         Thread {
-            val update = try { UpdateChecker.checkLatest() } catch (_: Exception) { null }
+            val update = try {
+                UpdateChecker.checkLatest()
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && !silent) {
+                        Toast.makeText(this, "Não foi possível verificar atualizações agora.", Toast.LENGTH_LONG).show()
+                    }
+                }
+                return@Thread
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (update == null) {
-                    if (!silent) Toast.makeText(this, "Não foi possível verificar atualizações agora.", Toast.LENGTH_LONG).show()
+                    if (!silent) Toast.makeText(this, "O Velmora já está na versão mais recente.", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
                 AlertDialog.Builder(this)
