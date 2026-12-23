@@ -8,7 +8,8 @@ All notable project changes are documented here.
 - Added a Kotlin-first application with Java interoperability.
 - Added the first mobile-first library screen with a large featured-cover carousel and empty state.
 - Added the initial dark Material 3 theme and a custom Velmora vector icon.
-- Added a Java natural filename comparator as the first building block for stable page ordering.
+- Added a Java natural filename comparator and Kotlin page-ordering model.
+- Added a validated, zero-based reading-progress model.
 - Added a GitHub Actions workflow for debug APK builds.
 - Tuned Gradle memory and worker settings for modest development machines.
 
