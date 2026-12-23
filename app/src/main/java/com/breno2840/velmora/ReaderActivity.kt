@@ -268,6 +268,9 @@ class ReaderActivity : Activity() {
         if (::pageSeekBar.isInitialized) {
             pageSeekBar.progress = if (rtl) manga.pageFiles.lastIndex - page else page
         }
+        val actions = (bottomBar as? LinearLayout)?.getChildAt(1) as? LinearLayout
+        (actions?.getChildAt(1) as? TextView)?.text = if (rtl) "›" else "‹"
+        (actions?.getChildAt(2) as? TextView)?.text = if (rtl) "‹" else "›"
         updatePageCounter()
     }
 
@@ -377,7 +380,11 @@ class ReaderActivity : Activity() {
     }
 
     private fun control(symbol: String, action: () -> Unit) = TextView(this).apply {
-        text = symbol; textSize = 30f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        text = symbol
+        textSize = if (symbol.length > 1) 13f else 30f
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        if (symbol.length > 1) setTypeface(typeface, android.graphics.Typeface.BOLD)
         setOnClickListener { action() }
     }
 
