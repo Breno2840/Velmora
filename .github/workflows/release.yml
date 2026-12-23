@@ -4,18 +4,28 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "app/**"
+      - "*.gradle"
+      - "*.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Tag da versão (ex.: v0.1.0-beta09)"
+        description: "Tag da versão (ex.: v0.1.0-beta10)"
         required: true
-        default: "v0.1.0-beta09"
+        default: "v0.1.0-beta10"
         type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: velmora-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   signed-release:
@@ -23,6 +33,33 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Automatically bump beta version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: bump
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
+          CODE=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
+          [[ "$VERSION" =~ ^(.*-beta)([0-9]+)$ ]]
+          PREFIX="${BASH_REMATCH[1]}"
+          BETA=$((BASH_REMATCH[2] + 1))
+          NEW_VERSION="${PREFIX}${BETA}"
+          NEW_CODE=$((CODE + 1))
+          sed -i "s/versionCode = ${CODE}/versionCode = ${NEW_CODE}/" app/build.gradle.kts
+          sed -i "s/versionName = \" ${VERSION}\"/versionName = \"${NEW_VERSION}\"/" app/build.gradle.kts
+          sed -i "s/versionName = \"${VERSION}\"/versionName = \"${NEW_VERSION}\"/" app/build.gradle.kts
+          grep -q "versionCode = ${NEW_CODE}" app/build.gradle.kts
+          grep -q "versionName = \"${NEW_VERSION}\"" app/build.gradle.kts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts
+          git commit -m "chore: bump version to ${NEW_VERSION}"
+          git push
+          echo "tag=v${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${NEW_CODE}" >> "$GITHUB_OUTPUT"
 
       - name: Determine release version
         id: version
@@ -32,6 +69,8 @@ jobs:
             TAG="${{ inputs.release_tag }}"
           elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${{ steps.bump.outputs.tag }}" ]; then
+            TAG="${{ steps.bump.outputs.tag }}"
           else
             VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
             test -n "$VERSION"
@@ -80,8 +119,7 @@ jobs:
         with:
           name: Velmora ${{ steps.version.outputs.tag }}
           tag_name: ${{ steps.version.outputs.tag }}
-          target_commitish: ${{ github.sha }}
+          target_commitish: main
           generate_release_notes: true
           prerelease: true
-          overwrite_files: true
           files: app/build/outputs/apk/release/app-release.apk
