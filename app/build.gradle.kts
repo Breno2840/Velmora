@@ -10,10 +10,26 @@ android {
         applicationId = "com.breno2840.velmora"
         minSdk = 23
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-beta06"
+        versionCode = 7
+        versionName = "0.1.0-beta07"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_FILE") ?: "release-keystore.jks")
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 
     compileOptions {
@@ -27,6 +43,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.15.0")
     implementation("com.google.android.material:material:1.13.0")
     implementation("com.github.junrar:junrar:8.1.2")
 }
