@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag da versão (ex.: v0.1.0-beta07)"
+        required: true
+        default: "v0.1.0-beta07"
+        type: string
 
 permissions:
   contents: write
@@ -54,6 +61,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Velmora ${{ github.ref_name }}
+          name: Velmora ${{ inputs.release_tag || github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           generate_release_notes: true
           files: app/build/outputs/apk/release/app-release.apk
