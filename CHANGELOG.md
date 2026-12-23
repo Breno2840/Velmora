@@ -17,7 +17,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Estado atual
 
-- Versão: `0.1.0-beta06`.
+- Versão: `0.1.0-beta07`.
 - Plataforma: Android nativo (Kotlin).
 - `minSdk`: 23.
 - Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
@@ -28,7 +28,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Histórico de versões
 
-### 0.1.0-beta06 — Configurações premium do leitor
+### 0.1.0-beta07 — Atualizações pelo próprio aplicativo\n\n- Preparada assinatura permanente para builds de distribuição usando os quatro secrets do GitHub Actions; os valores não são armazenados no código.\n- Criado workflow separado para gerar APK release assinado e publicar automaticamente em GitHub Releases ao enviar uma tag `v*`.\n- Adicionada verificação automática de novas versões ao abrir o aplicativo e opção manual em Ajustes.\n- Adicionado download com indicador de progresso e abertura do instalador Android usando FileProvider.\n- A instalação continua exigindo confirmação do Android; o app não tenta instalar silenciosamente.\n- A versão de distribuição passa a usar versionCode 7 e versionName 0.1.0-beta07.\n\n### 0.1.0-beta06 — Configurações premium do leitor
 
 - Adicionado painel de configurações acessível durante a leitura, sem sair da publicação.
 - Direção de leitura por publicação: esquerda para direita (LTR) ou direita para esquerda (RTL).
@@ -79,7 +79,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Próximas etapas
 
-1. Testar a beta05 com o RAR real de aproximadamente 600 MB, observar o indicador durante a cópia/extração e confirmar que a importação termina sem fechar o app.
+2. Testar a beta05 com o RAR real de aproximadamente 600 MB, observar o indicador durante a cópia/extração e confirmar que a importação termina sem fechar o app.
 2. Importar o mesmo arquivo novamente (inclusive renomeado) e confirmar que o Velmora avisa sobre a duplicata sem criar outro item.
 3. Verificar ordem das páginas, abertura do título e persistência do progresso após fechar e reabrir o Velmora.
 4. Melhorar a biblioteca: capas reais, estante/carrossel e identificação do tipo de publicação.
