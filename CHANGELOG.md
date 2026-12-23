@@ -17,7 +17,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Estado atual
 
-- Versão: `0.1.0-beta04`.
+- Versão: `0.1.0-beta05`.
 - Plataforma: Android nativo (Kotlin).
 - `minSdk`: 23.
 - Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
@@ -27,6 +27,16 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - **Teste pendente:** repetir a importação do RAR de aproximadamente 600 MB em um aparelho real. A compilação bem-sucedida não substitui esse teste.
 
 ## Histórico de versões
+
+### 0.1.0-beta05 — Progresso de importação e prevenção de duplicados
+
+- Adicionado indicador visual contínuo durante a importação, com mensagens por etapa e contagem de páginas encontradas.
+- O botão de importação fica desativado enquanto uma operação está em andamento.
+- Calculado um hash SHA-256 do conteúdo das páginas já extraídas e ordenadas.
+- Antes de salvar na biblioteca, o Velmora compara o hash com os itens existentes e impede a inclusão de conteúdo idêntico, mesmo que o arquivo tenha sido renomeado.
+- Quando encontra uma duplicata, informa o título que já está na biblioteca e descarta os arquivos temporários.
+- Metadados antigos continuam compatíveis; itens importados antes desta versão ainda não possuem hash salvo e não podem ser reconhecidos retroativamente sem reprocessamento.
+
 
 ### 0.1.0-beta04 — Estabilidade na importação de RAR grande
 
@@ -56,12 +66,13 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Próximas etapas
 
-1. Testar a beta04 com o RAR real de aproximadamente 600 MB e confirmar que a importação termina sem fechar o app.
-2. Verificar ordem das páginas, abertura do título e persistência do progresso após fechar e reabrir o Velmora.
-3. Melhorar a biblioteca: capas reais, estante/carrossel e identificação do tipo de publicação.
-4. Preparar a arquitetura universal de publicações antes de adicionar EPUB e PDF.
-5. Adicionar agrupamento por pastas e capítulos.
-6. Evoluir as opções de leitura e, posteriormente, avaliar o efeito de virada de página 3D.
+1. Testar a beta05 com o RAR real de aproximadamente 600 MB, observar o indicador durante a cópia/extração e confirmar que a importação termina sem fechar o app.
+2. Importar o mesmo arquivo novamente (inclusive renomeado) e confirmar que o Velmora avisa sobre a duplicata sem criar outro item.
+3. Verificar ordem das páginas, abertura do título e persistência do progresso após fechar e reabrir o Velmora.
+4. Melhorar a biblioteca: capas reais, estante/carrossel e identificação do tipo de publicação.
+5. Preparar a arquitetura universal de publicações antes de adicionar EPUB e PDF.
+6. Adicionar agrupamento por pastas e capítulos.
+7. Evoluir as opções de leitura e, posteriormente, avaliar o efeito de virada de página 3D.
 
 ## Limites e observações da beta
 
