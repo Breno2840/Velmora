@@ -137,7 +137,9 @@ class MainActivity : Activity() {
             details.addView(label("${manga.pageFiles.size} páginas", 12, muted, false).apply {
                 setPadding(0, dp(7), 0, 0)
             })
-            details.addView(label(if (manga.hasProgress) "Continuar • página ${manga.lastPage + 1}" else "Ainda não iniciado", 11, primary, true).apply {
+            val readingRtl = getSharedPreferences("velmora_reader_${manga.id}", MODE_PRIVATE).getBoolean("direction_rtl", false)
+            val readingPage = if (readingRtl) manga.pageFiles.size - manga.lastPage else manga.lastPage + 1
+            details.addView(label(if (manga.hasProgress) "Continuar • página $readingPage" else "Ainda não iniciado", 11, primary, true).apply {
                 setPadding(0, dp(7), 0, 0)
             })
             card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
