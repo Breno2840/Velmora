@@ -2,6 +2,13 @@
 
 All notable project changes are documented here.
 
+## 0.1.0-beta04 — Large RAR import stability
+
+- Avoided Junrar's memory-heavy InputStream archive cache by staging RAR files to disk and opening them with random file access.
+- Increased the compressed archive and extracted-content limits to 1 GB, while retaining the 40 MB per-image safety limit.
+- Delete the temporary RAR file after extraction or failure.
+
+
 ## 0.2.0-beta03 — CBR/RAR support
 
 - Added RAR archive extraction for CBR and RAR manga files, including RAR5 support through Junrar.
