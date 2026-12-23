@@ -28,6 +28,8 @@ class ReaderActivity : Activity() {
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
     private var page = 0
+    private var sessionStartedWithProgress = false
+    private var navigatedThisSession = false
     private var downX = 0f
     private var downY = 0f
     private var rtl = false
@@ -60,6 +62,7 @@ class ReaderActivity : Activity() {
         fitMode = preferences.getInt(KEY_FIT, FIT_SCREEN).coerceIn(FIT_SCREEN, ORIGINAL_SIZE)
         if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        sessionStartedWithProgress = manga.hasProgress
         val savedPage = manga.lastPage
         page = if (manga.hasProgress) savedPage.coerceIn(0, manga.pageFiles.lastIndex)
             else if (rtl) manga.pageFiles.lastIndex else 0
@@ -157,12 +160,12 @@ class ReaderActivity : Activity() {
 
     private fun nextPage() {
         val target = if (rtl) page - 1 else page + 1
-        if (target in manga.pageFiles.indices) { page = target; renderPage() }
+        if (target in manga.pageFiles.indices) { page = target; navigatedThisSession = true; renderPage() }
     }
 
     private fun previousPage() {
         val target = if (rtl) page + 1 else page - 1
-        if (target in manga.pageFiles.indices) { page = target; renderPage() }
+        if (target in manga.pageFiles.indices) { page = target; navigatedThisSession = true; renderPage() }
     }
 
     private fun applyReaderAppearance() {
@@ -217,9 +220,7 @@ class ReaderActivity : Activity() {
             if (newRtl != rtl) {
                 rtl = newRtl
                 preferences.edit().putBoolean(KEY_RTL, rtl).apply()
-                if (manga.hasProgress) {
-                    page = page.coerceIn(manga.pageFiles.indices)
-                } else {
+                if (!sessionStartedWithProgress && !navigatedThisSession) {
                     page = if (rtl) manga.pageFiles.lastIndex else 0
                 }
                 applyReaderAppearance()
