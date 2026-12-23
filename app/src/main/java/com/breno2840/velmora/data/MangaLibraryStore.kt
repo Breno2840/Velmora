@@ -42,7 +42,7 @@ object MangaLibraryStore {
         })
     }
 
-    fun import(context: Context, uris: List<Uri>): MangaItem {
+    fun `import`(context: Context, uris: List<Uri>): MangaItem {
         require(uris.isNotEmpty()) { "Nenhum arquivo selecionado." }
         val firstName = displayName(context, uris.first())
         val archive = firstName.substringAfterLast('.', "").lowercase() in setOf("cbz", "zip")
