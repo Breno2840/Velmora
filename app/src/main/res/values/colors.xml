@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="velmora_primary">#C7A98A</color>
+    <color name="velmora_on_primary">#241A12</color>
+    <color name="velmora_background">#111214</color>
+    <color name="velmora_surface">#1B1D20</color>
+    <color name="velmora_surface_variant">#292B2F</color>
+    <color name="velmora_text">#F2EEE9</color>
+    <color name="velmora_muted">#A7A29C</color>
+</resources>
