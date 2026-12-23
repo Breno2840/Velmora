@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Importando arquivos…", Toast.LENGTH_SHORT).show()
         executor.execute {
             try {
-                val manga = MangaLibraryStore.import(this, uris)
+                val manga = MangaLibraryStore.`import`(this, uris)
                 runOnUiThread {
                     if (!isFinishing) {
                         refreshLibrary()
