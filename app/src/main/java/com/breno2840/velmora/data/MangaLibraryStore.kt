@@ -19,7 +19,8 @@ object MangaLibraryStore {
     private const val KEY_ITEMS = "items"
     private const val MAX_PAGES = 2000
     private const val MAX_FILE_BYTES = 40L * 1024 * 1024
-    private const val MAX_IMPORT_BYTES = 500L * 1024 * 1024
+    private const val MAX_IMPORT_BYTES = 1024L * 1024 * 1024
+    private const val MAX_ARCHIVE_BYTES = 1024L * 1024 * 1024
     private val allowed = setOf("jpg", "jpeg", "png", "webp", "bmp")
     private val archiveExtensions = setOf("cbz", "zip", "cbr", "rar")
 
@@ -73,7 +74,7 @@ object MangaLibraryStore {
                                                 fileBytes += count
                                                 totalBytes += count
                                                 require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
-                                                    "O arquivo excede o limite de importação."
+                                                    "O conteúdo extraído ultrapassa o limite de importação de 1 GB."
                                                 }
                                                 out.write(buffer, 0, count)
                                             }
@@ -88,8 +89,26 @@ object MangaLibraryStore {
                         } ?: error("Não foi possível abrir o arquivo.")
                     }
                     "cbr", "rar" -> {
-                        context.contentResolver.openInputStream(uris.first())?.use { input ->
-                            Archive(input).use { rar ->
+                        // Junrar's InputStream constructor caches the archive in RAM.
+                        // Stage the SAF stream on disk and use Archive(File) instead.
+                        val archiveFile = File(directory, "source.rar")
+                        try {
+                            context.contentResolver.openInputStream(uris.first())?.use { input ->
+                                FileOutputStream(archiveFile).use { out ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    var count: Int
+                                    var archiveBytes = 0L
+                                    while (input.read(buffer).also { count = it } > 0) {
+                                        archiveBytes += count
+                                        require(archiveBytes <= MAX_ARCHIVE_BYTES) {
+                                            "O arquivo RAR ultrapassa o limite de 1 GB."
+                                        }
+                                        out.write(buffer, 0, count)
+                                    }
+                                }
+                            } ?: error("Não foi possível abrir o arquivo RAR.")
+
+                            Archive(archiveFile).use { rar ->
                                 var header = rar.nextFileHeader()
                                 while (header != null) {
                                     val entryName = header.fileName ?: ""
@@ -99,7 +118,7 @@ object MangaLibraryStore {
                                             "Uma página excede o limite de 40 MB."
                                         }
                                         require(totalBytes + header.unpSize <= MAX_IMPORT_BYTES) {
-                                            "O mangá excede o limite de 500 MB."
+                                            "O conteúdo extraído ultrapassa o limite de 1 GB."
                                         }
                                         val output = File(directory, "tmp_${candidates.size}.img")
                                         val bytes = rar.getInputStream(header).use { pageInput ->
@@ -111,7 +130,7 @@ object MangaLibraryStore {
                                                     fileBytes += count
                                                     totalBytes += count
                                                     require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
-                                                        "O arquivo excede o limite de importação."
+                                                        "O conteúdo extraído ultrapassa o limite de importação de 1 GB."
                                                     }
                                                     out.write(buffer, 0, count)
                                                 }
@@ -120,12 +139,14 @@ object MangaLibraryStore {
                                         }
                                         if (bytes > 0 && validImage(output)) candidates.add(entryName to output) else output.delete()
                                     } else if (header.isEncrypted && isImage(entryName)) {
-                                        error("Este CBR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
+                                        error("Este RAR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
                                     }
                                     header = rar.nextFileHeader()
                                 }
                             }
-                        } ?: error("Não foi possível abrir o arquivo CBR.")
+                        } finally {
+                            archiveFile.delete()
+                        }
                     }
                 }
             } else {
