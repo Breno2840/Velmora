@@ -49,7 +49,6 @@ jobs:
           NEW_VERSION="${PREFIX}${BETA}"
           NEW_CODE=$((CODE + 1))
           sed -i "s/versionCode = ${CODE}/versionCode = ${NEW_CODE}/" app/build.gradle.kts
-          sed -i "s/versionName = \" ${VERSION}\"/versionName = \"${NEW_VERSION}\"/" app/build.gradle.kts
           sed -i "s/versionName = \"${VERSION}\"/versionName = \"${NEW_VERSION}\"/" app/build.gradle.kts
           grep -q "versionCode = ${NEW_CODE}" app/build.gradle.kts
           grep -q "versionName = \"${NEW_VERSION}\"" app/build.gradle.kts
