@@ -15,7 +15,7 @@ import android.widget.Toast
 import com.google.android.material.button.MaterialButton
 
 class MainActivity : Activity() {
-    private val background = Color.rgb(17, 18, 20)
+    private val screenBackground = Color.rgb(17, 18, 20)
     private val surface = Color.rgb(27, 29, 32)
     private val primary = Color.rgb(199, 169, 138)
     private val muted = Color.rgb(167, 162, 156)
@@ -23,15 +23,15 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = background
-        window.navigationBarColor = background
+        window.statusBarColor = screenBackground
+        window.navigationBarColor = screenBackground
         setContentView(buildHome())
     }
 
     private fun buildHome(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(background)
+            setBackgroundColor(screenBackground)
         }
         val content = ScrollView(this).apply {
             isFillViewport = true
