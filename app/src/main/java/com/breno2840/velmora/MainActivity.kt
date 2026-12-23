@@ -137,7 +137,7 @@ class MainActivity : Activity() {
             details.addView(label("${manga.pageFiles.size} páginas", 12, muted, false).apply {
                 setPadding(0, dp(7), 0, 0)
             })
-            details.addView(label("Continuar • página ${manga.lastPage + 1}", 11, primary, true).apply {
+            details.addView(label(if (manga.hasProgress) "Continuar • página ${manga.lastPage + 1}" else "Ainda não iniciado", 11, primary, true).apply {
                 setPadding(0, dp(7), 0, 0)
             })
             card.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
