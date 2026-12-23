@@ -11,7 +11,7 @@ android {
         minSdk = 23
         targetSdk = 36
         versionCode = 1
-        versionName = "0.1.0-beta01"
+        versionName = "0.1.0-beta03"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -28,4 +28,5 @@ android {
 
 dependencies {
     implementation("com.google.android.material:material:1.13.0")
+    implementation("com.github.junrar:junrar:8.1.2")
 }
