@@ -11,6 +11,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.google.android.material.button.MaterialButton
 
 class MainActivity : Activity() {
@@ -24,7 +25,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = background
         window.navigationBarColor = background
-        window.decorView.systemUiVisibility = 0
         setContentView(buildHome())
     }
 
@@ -33,7 +33,6 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(background)
         }
-
         val content = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
@@ -86,14 +85,18 @@ class MainActivity : Activity() {
         column.addView(label("Adicione seus arquivos para ver suas capas e continuar de onde parou.", 14, muted, false))
 
         val importButton = MaterialButton(this).apply {
-            text = "  Importar mangá  "
+            text = "Importar mangá"
             isAllCaps = false
             textSize = 14f
             setTextColor(Color.rgb(36, 26, 18))
             backgroundTintList = android.content.res.ColorStateList.valueOf(primary)
             cornerRadius = dp(16)
             setOnClickListener {
-                // Import flow is intentionally added in the next beta milestone.
+                Toast.makeText(
+                    this@MainActivity,
+                    "O importador será ativado na próxima etapa da beta.",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
         column.addView(importButton, LinearLayout.LayoutParams(-1, dp(54)).apply {
