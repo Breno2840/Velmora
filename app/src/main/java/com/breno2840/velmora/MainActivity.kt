@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.ProgressDialog
 import android.os.Build
-import android.os.Environment
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -20,8 +19,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ImportProgress
@@ -48,16 +45,12 @@ class MainActivity : Activity() {
         window.navigationBarColor = screenBackground
         setContentView(buildHome())
         refreshLibrary()
+        window.decorView.postDelayed({ checkForUpdates(silent = true) }, 1800)
     }
 
     override fun onDestroy() {
         executor.shutdown()
         super.onDestroy()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (::library.isInitialized) refreshLibrary()
     }
 
     private fun buildHome(): View {
