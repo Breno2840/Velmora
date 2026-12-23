@@ -9,10 +9,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
 
-data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0)
+data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0, val contentHash: String = "")
+
+data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
+
+class DuplicateImportException(val existingTitle: String) : Exception("Este arquivo já está na biblioteca como \"$existingTitle\".")
 
 object MangaLibraryStore {
     private const val PREFS = "velmora_library"
@@ -32,7 +37,7 @@ object MangaLibraryStore {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val pages = item.optJSONArray("pages") ?: JSONArray()
                 MangaItem(item.optString("id"), item.optString("title", "Mangá"),
-                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0))
+                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0), item.optString("contentHash", ""))
             }
         }.getOrDefault(emptyList())
     }
@@ -45,7 +50,7 @@ object MangaLibraryStore {
         })
     }
 
-    fun `import`(context: Context, uris: List<Uri>): MangaItem {
+    fun `import`(context: Context, uris: List<Uri>, onProgress: (ImportProgress) -> Unit = {}): MangaItem {
         require(uris.isNotEmpty()) { "Nenhum arquivo selecionado." }
         val firstName = displayName(context, uris.first())
         val extension = firstName.substringAfterLast('.', "").lowercase()
@@ -56,10 +61,12 @@ object MangaLibraryStore {
         var totalBytes = 0L
 
         return try {
+            onProgress(ImportProgress("Preparando importação…"))
             if (isArchive) {
                 require(uris.size == 1) { "Importe um arquivo compactado por vez." }
                 when (extension) {
                     "cbz", "zip" -> {
+                        onProgress(ImportProgress("Extraindo páginas…"))
                         context.contentResolver.openInputStream(uris.first())?.use { raw ->
                             ZipInputStream(raw).use { zip ->
                                 var entry = zip.nextEntry
@@ -80,7 +87,7 @@ object MangaLibraryStore {
                                             }
                                             fileBytes
                                         }
-                                        if (bytes > 0 && validImage(output)) candidates.add(entry.name to output) else output.delete()
+                                        if (bytes > 0 && validImage(output)) { candidates.add(entry.name to output); onProgress(ImportProgress("Extraindo páginas…", candidates.size)) } else output.delete()
                                     }
                                     zip.closeEntry()
                                     entry = zip.nextEntry
@@ -89,6 +96,7 @@ object MangaLibraryStore {
                         } ?: error("Não foi possível abrir o arquivo.")
                     }
                     "cbr", "rar" -> {
+                        onProgress(ImportProgress("Copiando arquivo compactado…"))
                         // Junrar's InputStream constructor caches the archive in RAM.
                         // Stage the SAF stream on disk and use Archive(File) instead.
                         val archiveFile = File(directory, "source.rar")
@@ -108,6 +116,7 @@ object MangaLibraryStore {
                                 }
                             } ?: error("Não foi possível abrir o arquivo RAR.")
 
+                            onProgress(ImportProgress("Extraindo páginas…"))
                             Archive(archiveFile).use { rar ->
                                 var header = rar.nextFileHeader()
                                 while (header != null) {
@@ -137,7 +146,7 @@ object MangaLibraryStore {
                                                 fileBytes
                                             }
                                         }
-                                        if (bytes > 0 && validImage(output)) candidates.add(entryName to output) else output.delete()
+                                        if (bytes > 0 && validImage(output)) { candidates.add(entryName to output); onProgress(ImportProgress("Extraindo páginas…", candidates.size)) } else output.delete()
                                     } else if (header.isEncrypted && isImage(entryName)) {
                                         error("Este RAR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
                                     }
@@ -150,6 +159,7 @@ object MangaLibraryStore {
                     }
                 }
             } else {
+                onProgress(ImportProgress("Importando imagens…"))
                 require(uris.all { isImage(displayName(context, it)) }) {
                     "Formato não reconhecido. Selecione imagens ou um arquivo CBZ, ZIP, CBR ou RAR."
                 }
@@ -171,15 +181,29 @@ object MangaLibraryStore {
                             fileBytes
                         }
                     } ?: 0L
-                    if (bytes > 0 && validImage(output)) candidates.add(displayName(context, uri) to output) else output.delete()
+                    if (bytes > 0 && validImage(output)) { candidates.add(displayName(context, uri) to output); onProgress(ImportProgress("Importando imagens…", candidates.size)) } else output.delete()
                 }
             }
 
+            onProgress(ImportProgress("Verificando páginas…", candidates.size))
             val comparator = com.breno2840.velmora.util.PageNameComparator()
             val ordered = candidates.sortedWith { a, b -> comparator.compare(a.first, b.first) }
             require(ordered.isNotEmpty()) {
                 "Nenhuma página de imagem válida foi encontrada neste arquivo."
             }
+            onProgress(ImportProgress("Verificando se já existe…", ordered.size))
+            val digest = MessageDigest.getInstance("SHA-256")
+            ordered.forEach { (_, file) ->
+                file.inputStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    var count: Int
+                    while (input.read(buffer).also { count = it } > 0) digest.update(buffer, 0, count)
+                }
+            }
+            val contentHash = digest.digest().joinToString("") { "%02x".format(it) }
+            val duplicate = all(context).firstOrNull { it.contentHash.isNotBlank() && it.contentHash == contentHash }
+            if (duplicate != null) throw DuplicateImportException(duplicate.title)
+            onProgress(ImportProgress("Adicionando à biblioteca…", ordered.size))
             val pages = ordered.mapIndexed { index, pair ->
                 val ext = pair.first.substringAfterLast('.', "jpg").lowercase().let {
                     if (it in allowed) it else "jpg"
@@ -194,7 +218,7 @@ object MangaLibraryStore {
             val title = if (isArchive) firstName.substringBeforeLast('.', firstName).ifBlank {
                 "Mangá importado"
             } else "Mangá importado"
-            MangaItem(id, title, pages).also { save(context, all(context) + it) }
+            MangaItem(id, title, pages, contentHash = contentHash).also { save(context, all(context) + it) }
         } catch (error: Exception) {
             directory.deleteRecursively()
             throw error
@@ -212,7 +236,7 @@ object MangaLibraryStore {
             val pages = JSONArray()
             manga.pageFiles.forEach(pages::put)
             array.put(JSONObject().put("id", manga.id).put("title", manga.title)
-                .put("pages", pages).put("lastPage", manga.lastPage))
+                .put("pages", pages).put("lastPage", manga.lastPage).put("contentHash", manga.contentHash))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, array.toString()).apply()
     }
