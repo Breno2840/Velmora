@@ -10,11 +10,14 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
+import com.breno2840.velmora.data.ImportProgress
+import com.breno2840.velmora.data.DuplicateImportException
 import com.google.android.material.button.MaterialButton
 import java.util.concurrent.Executors
 
@@ -26,6 +29,9 @@ class MainActivity : Activity() {
     private val textColor = Color.rgb(242, 238, 233)
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var library: LinearLayout
+    private lateinit var importStatus: LinearLayout
+    private lateinit var importStatusText: TextView
+    private lateinit var importButton: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,7 +71,17 @@ class MainActivity : Activity() {
         })
         library = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(library, LinearLayout.LayoutParams(-1, -2))
-        val importButton = MaterialButton(this).apply {
+        importStatus = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = rounded(surface, dp(16))
+            visibility = View.GONE
+        }
+        importStatusText = label("Preparando importação…", 13, textColor, true)
+        importStatus.addView(importStatusText)
+        importStatus.addView(ProgressBar(this).apply { isIndeterminate = true }, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(12) })
+        column.addView(importStatus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        importButton = MaterialButton(this).apply {
             text = "Importar mangá"; isAllCaps = false; textSize = 14f
             setTextColor(Color.rgb(36, 26, 18))
             backgroundTintList = android.content.res.ColorStateList.valueOf(primary)
@@ -148,22 +164,40 @@ class MainActivity : Activity() {
         data.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
         if (uris.isEmpty()) data.data?.let(uris::add)
         if (uris.isEmpty()) return
-        Toast.makeText(this, "Importando arquivos…", Toast.LENGTH_SHORT).show()
+        importButton.isEnabled = false
+        showImportProgress(ImportProgress("Preparando importação…"))
         executor.execute {
             try {
-                val manga = MangaLibraryStore.`import`(this, uris)
+                val manga = MangaLibraryStore.`import`(this, uris) { progress ->
+                    runOnUiThread { if (!isFinishing) showImportProgress(progress) }
+                }
                 runOnUiThread {
                     if (!isFinishing) {
+                        importButton.isEnabled = true
+                        importStatus.visibility = View.GONE
                         refreshLibrary()
                         Toast.makeText(this, "${manga.title} adicionado à biblioteca.", Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (!isFinishing) Toast.makeText(this, error.message ?: "Não foi possível importar os arquivos.", Toast.LENGTH_LONG).show()
+                    if (!isFinishing) {
+                        importButton.isEnabled = true
+                        importStatus.visibility = View.GONE
+                        val message = if (error is DuplicateImportException) error.message else error.message ?: "Não foi possível importar os arquivos."
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
+    }
+
+    private fun showImportProgress(progress: ImportProgress) {
+        if (!::importStatus.isInitialized) return
+        importStatus.visibility = View.VISIBLE
+        importStatusText.text = if (progress.pagesProcessed > 0) {
+            "${progress.message} • ${progress.pagesProcessed} páginas encontradas"
+        } else progress.message
     }
 
     private fun openReader(manga: MangaItem) {
