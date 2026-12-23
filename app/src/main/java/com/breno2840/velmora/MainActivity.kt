@@ -18,6 +18,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
@@ -41,8 +44,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = screenBackground
-        window.navigationBarColor = screenBackground
+        window.navigationBarColor = surface
         setContentView(buildHome())
         refreshLibrary()
         window.decorView.postDelayed({ checkForUpdates(silent = true) }, 1800)
@@ -105,6 +109,13 @@ class MainActivity : Activity() {
         nav.addView(navItem("▤", "Coleção", false), LinearLayout.LayoutParams(0, dp(54), 1f))
         nav.addView(navItem("⚙", "Ajustes", false).apply { setOnClickListener { showAppSettings() } }, LinearLayout.LayoutParams(0, dp(54), 1f))
         root.addView(nav)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            root.setPadding(0, systemBars.top, 0, 0)
+            nav.setPadding(dp(12), dp(8), dp(12), systemBars.bottom + dp(8))
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
         return root
     }
 
