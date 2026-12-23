@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.github.junrar.Archive
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -20,6 +21,7 @@ object MangaLibraryStore {
     private const val MAX_FILE_BYTES = 40L * 1024 * 1024
     private const val MAX_IMPORT_BYTES = 500L * 1024 * 1024
     private val allowed = setOf("jpg", "jpeg", "png", "webp", "bmp")
+    private val archiveExtensions = setOf("cbz", "zip", "cbr", "rar")
 
     fun all(context: Context): List<MangaItem> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ITEMS, "[]") ?: "[]"
@@ -45,43 +47,91 @@ object MangaLibraryStore {
     fun `import`(context: Context, uris: List<Uri>): MangaItem {
         require(uris.isNotEmpty()) { "Nenhum arquivo selecionado." }
         val firstName = displayName(context, uris.first())
-        val archive = firstName.substringAfterLast('.', "").lowercase() in setOf("cbz", "zip")
+        val extension = firstName.substringAfterLast('.', "").lowercase()
+        val isArchive = extension in archiveExtensions
         val id = UUID.randomUUID().toString()
         val directory = File(context.filesDir, "library/$id").apply { mkdirs() }
         val candidates = mutableListOf<Pair<String, File>>()
         var totalBytes = 0L
+
         return try {
-            if (archive) {
-                require(uris.size == 1) { "Importe um arquivo ZIP/CBZ por vez." }
-                context.contentResolver.openInputStream(uris.first())?.use { raw ->
-                    ZipInputStream(raw).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
-                            if (!entry.isDirectory && isImage(entry.name) && candidates.size < MAX_PAGES) {
-                                val output = File(directory, "tmp_${candidates.size}.img")
-                                val bytes = FileOutputStream(output).use { out ->
-                                    val buffer = ByteArray(32 * 1024)
-                                    var count: Int
-                                    var fileBytes = 0L
-                                    while (zip.read(buffer).also { count = it } > 0) {
-                                        fileBytes += count
-                                        totalBytes += count
-                                        require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
-                                            "O arquivo excede o limite de importação."
+            if (isArchive) {
+                require(uris.size == 1) { "Importe um arquivo compactado por vez." }
+                when (extension) {
+                    "cbz", "zip" -> {
+                        context.contentResolver.openInputStream(uris.first())?.use { raw ->
+                            ZipInputStream(raw).use { zip ->
+                                var entry = zip.nextEntry
+                                while (entry != null) {
+                                    if (!entry.isDirectory && isImage(entry.name) && candidates.size < MAX_PAGES) {
+                                        val output = File(directory, "tmp_${candidates.size}.img")
+                                        val bytes = FileOutputStream(output).use { out ->
+                                            val buffer = ByteArray(32 * 1024)
+                                            var count: Int
+                                            var fileBytes = 0L
+                                            while (zip.read(buffer).also { count = it } > 0) {
+                                                fileBytes += count
+                                                totalBytes += count
+                                                require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
+                                                    "O arquivo excede o limite de importação."
+                                                }
+                                                out.write(buffer, 0, count)
+                                            }
+                                            fileBytes
                                         }
-                                        out.write(buffer, 0, count)
+                                        if (bytes > 0 && validImage(output)) candidates.add(entry.name to output) else output.delete()
                                     }
-                                    fileBytes
+                                    zip.closeEntry()
+                                    entry = zip.nextEntry
                                 }
-                                if (bytes > 0 && validImage(output)) candidates.add(entry.name to output) else output.delete()
                             }
-                            zip.closeEntry()
-                            entry = zip.nextEntry
-                        }
+                        } ?: error("Não foi possível abrir o arquivo.")
                     }
-                } ?: error("Não foi possível abrir o arquivo.")
+                    "cbr", "rar" -> {
+                        context.contentResolver.openInputStream(uris.first())?.use { input ->
+                            Archive(input).use { rar ->
+                                var header = rar.nextFileHeader()
+                                while (header != null) {
+                                    val entryName = header.fileName ?: ""
+                                    if (!header.isDirectory && !header.isEncrypted &&
+                                        isImage(entryName) && candidates.size < MAX_PAGES) {
+                                        require(header.unpSize <= MAX_FILE_BYTES) {
+                                            "Uma página excede o limite de 40 MB."
+                                        }
+                                        require(totalBytes + header.unpSize <= MAX_IMPORT_BYTES) {
+                                            "O mangá excede o limite de 500 MB."
+                                        }
+                                        val output = File(directory, "tmp_${candidates.size}.img")
+                                        val bytes = rar.getInputStream(header).use { pageInput ->
+                                            FileOutputStream(output).use { out ->
+                                                val buffer = ByteArray(32 * 1024)
+                                                var count: Int
+                                                var fileBytes = 0L
+                                                while (pageInput.read(buffer).also { count = it } > 0) {
+                                                    fileBytes += count
+                                                    totalBytes += count
+                                                    require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
+                                                        "O arquivo excede o limite de importação."
+                                                    }
+                                                    out.write(buffer, 0, count)
+                                                }
+                                                fileBytes
+                                            }
+                                        }
+                                        if (bytes > 0 && validImage(output)) candidates.add(entryName to output) else output.delete()
+                                    } else if (header.isEncrypted && isImage(entryName)) {
+                                        error("Este CBR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
+                                    }
+                                    header = rar.nextFileHeader()
+                                }
+                            }
+                        } ?: error("Não foi possível abrir o arquivo CBR.")
+                    }
+                }
             } else {
-                require(uris.all { isImage(displayName(context, it)) }) { "Selecione imagens ou um arquivo ZIP/CBZ." }
+                require(uris.all { isImage(displayName(context, it)) }) {
+                    "Formato não reconhecido. Selecione imagens ou um arquivo CBZ, ZIP, CBR ou RAR."
+                }
                 uris.take(MAX_PAGES).forEachIndexed { index, uri ->
                     val output = File(directory, "tmp_$index.img")
                     val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -106,9 +156,13 @@ object MangaLibraryStore {
 
             val comparator = com.breno2840.velmora.util.PageNameComparator()
             val ordered = candidates.sortedWith { a, b -> comparator.compare(a.first, b.first) }
-            require(ordered.isNotEmpty()) { "Nenhuma imagem válida foi encontrada." }
+            require(ordered.isNotEmpty()) {
+                "Nenhuma página de imagem válida foi encontrada neste arquivo."
+            }
             val pages = ordered.mapIndexed { index, pair ->
-                val ext = pair.first.substringAfterLast('.', "jpg").lowercase().let { if (it in allowed) it else "jpg" }
+                val ext = pair.first.substringAfterLast('.', "jpg").lowercase().let {
+                    if (it in allowed) it else "jpg"
+                }
                 val destination = File(directory, "page_%04d.%s".format(index + 1, ext))
                 if (!pair.second.renameTo(destination)) {
                     pair.second.copyTo(destination, overwrite = true)
@@ -116,7 +170,9 @@ object MangaLibraryStore {
                 }
                 destination.absolutePath
             }
-            val title = if (archive) firstName.substringBeforeLast('.', firstName).ifBlank { "Mangá importado" } else "Mangá importado"
+            val title = if (isArchive) firstName.substringBeforeLast('.', firstName).ifBlank {
+                "Mangá importado"
+            } else "Mangá importado"
             MangaItem(id, title, pages).also { save(context, all(context) + it) }
         } catch (error: Exception) {
             directory.deleteRecursively()
