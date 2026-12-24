@@ -1,3 +1,8 @@
+## Ajuste em desenvolvimento — Filtro de documentos do WhatsApp
+
+- A varredura automática agora ignora a pasta `WhatsApp Documents` (incluindo subpastas como `Sent`), evitando que ZIPs de documentos recebidos/enviados sejam classificados como mangás apenas por conterem imagens.
+- A exclusão é aplicada pelo caminho da pasta, sem impedir a descoberta de quadrinhos em outras pastas do armazenamento.
+
 # Velmora — Histórico e acompanhamento
 
 ## Ajuste em desenvolvimento — Detalhes da origem dos arquivos
