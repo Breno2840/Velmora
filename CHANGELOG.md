@@ -1,5 +1,10 @@
 # Velmora — Histórico e acompanhamento
 
+## Ajuste em desenvolvimento — Detalhes da origem dos arquivos
+
+- Os itens encontrados pela biblioteca automática agora exibem a indicação “arquivo local”.
+- Ao manter pressionada uma capa, o app mostra nome, extensão, quantidade de páginas e caminho completo do arquivo. Isso permite identificar arquivos inesperados antes de ajustar os critérios de busca.
+
 Este arquivo é o registro principal das versões, decisões e testes do projeto. Atualizar este documento a cada mudança relevante para manter o desenvolvimento organizado.
 
 ## Visão do projeto
