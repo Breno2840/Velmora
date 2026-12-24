@@ -177,13 +177,20 @@ class MainActivity : Activity() {
                 clipToOutline = true
                 val firstPage = item.pageFiles.firstOrNull()?.let(::File)
                 if (firstPage != null && firstPage.exists()) {
-                    runCatching {
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeFile(firstPage.absolutePath, bounds)
-                        var sample = 1
-                        while (bounds.outWidth / sample > 600 || bounds.outHeight / sample > 900) sample *= 2
-                        val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                        setImageBitmap(BitmapFactory.decodeFile(firstPage.absolutePath, options))
+                    executor.execute {
+                        val bitmap = runCatching {
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(firstPage.absolutePath, bounds)
+                            var sample = 1
+                            while (bounds.outWidth / sample > 600 || bounds.outHeight / sample > 900) sample *= 2
+                            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                            BitmapFactory.decodeFile(firstPage.absolutePath, options)
+                        }.getOrNull()
+                        runOnUiThread {
+                            if (bitmap != null && cover.parent != null && !isFinishing && !isDestroyed) {
+                                cover.setImageBitmap(bitmap)
+                            }
+                        }
                     }
                 }
             }
