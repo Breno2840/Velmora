@@ -20,7 +20,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Versão publicada: `0.1.0-beta10` (correção do verificador de atualizações em preparação para a beta11).
 - Plataforma: Android nativo (Kotlin).
 - `minSdk`: 23.
-- Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
+- Importação implementada: EPUB (leitor inicial), CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
 - Leitor atual: páginas de imagem, painel de configurações, navegação LTR/RTL, opções de exibição e progresso salvo.
 - **Última compilação:** GitHub Actions concluído com sucesso para a correção de RAR grande.
 - **Artefato gerado:** `velmora-debug` — workflow run `51457455788`.
@@ -128,4 +128,4 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - A importação exige espaço livre para o arquivo temporário e as páginas extraídas.
 - Arquivos RAR protegidos por senha ainda não são suportados.
 - Os limites e o comportamento com arquivos grandes precisam ser confirmados em aparelhos reais.
-- EPUB, PDF, capas reais e agrupamento por capítulos ainda não estão implementados.
+- PDF, capas reais e agrupamento avançado ainda não estão implementados. O suporte EPUB inicial inclui importação offline, navegação por capítulos, ajuste de texto, temas claro/sépia/escuro e progresso por capítulo.
