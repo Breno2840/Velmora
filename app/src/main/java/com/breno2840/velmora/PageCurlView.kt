@@ -62,7 +62,7 @@ class PageCurlView @JvmOverloads constructor(
             val sourceX = rect.left + rect.width() * fraction
             val relativeX = sourceX - rect.left
             val mappedX = if (towardLeft) rect.left + (relativeX - travel) * compression
-                else rect.left + (relativeX + travel) * compression
+                else rect.right - (rect.width() - relativeX - travel) * compression
             val curve = kotlin.math.sin(fraction * Math.PI).toFloat() * bend
             val topIndex = column * 2
             vertices[topIndex] = mappedX
