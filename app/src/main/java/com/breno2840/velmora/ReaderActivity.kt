@@ -239,7 +239,7 @@ class ReaderActivity : Activity() {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     curlView.pageProvider = pageProvider
-                    curlView.setCurrentIndex(initialDisplayIndex)
+                    curlView.setCurrentIndex(pageProvider.displayIndexForSource(page))
                 }
             }
         }
