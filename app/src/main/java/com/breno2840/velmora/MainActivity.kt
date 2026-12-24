@@ -195,13 +195,20 @@ class MainActivity : Activity() {
                     }
                 }
             }
+            if (item.contentType == "epub") {
+                cover.setBackgroundColor(Color.rgb(66, 58, 50))
+                cover.setImageResource(R.drawable.ic_velmora)
+                cover.scaleType = ImageView.ScaleType.CENTER
+            }
             card.addView(cover, LinearLayout.LayoutParams(dp(178), dp(236)))
             card.addView(label(item.title, 14, textColor, true).apply {
                 maxLines = 2; setPadding(dp(2), dp(11), dp(2), 0)
             }, LinearLayout.LayoutParams(dp(178), dp(48)))
             val readingRtl = getSharedPreferences("velmora_reader_${item.id}", MODE_PRIVATE).getBoolean("direction_rtl", false)
             val readingPage = if (readingRtl) item.pageFiles.size - item.lastPage else item.lastPage + 1
-            val status = if (item.hasProgress) "Continuar • pág. $readingPage" else "${item.pageFiles.size} páginas"
+            val status = if (item.contentType == "epub") {
+                if (item.hasProgress) "Continuar • capítulo ${item.lastPage + 1}" else "Livro EPUB • não iniciado"
+            } else if (item.hasProgress) "Continuar • pág. $readingPage" else "${item.pageFiles.size} páginas"
             card.addView(label(status, 11, primary, true).apply {
                 setPadding(dp(2), dp(5), dp(2), 0); maxLines = 1
             })
@@ -399,7 +406,11 @@ class MainActivity : Activity() {
     }
 
     private fun openReader(manga: MangaItem) {
-        startActivity(Intent(this, ReaderActivity::class.java).putExtra(ReaderActivity.EXTRA_ID, manga.id))
+        if (manga.contentType == "epub") {
+            startActivity(Intent(this, EpubReaderActivity::class.java).putExtra(EpubReaderActivity.EXTRA_ID, manga.id))
+        } else {
+            startActivity(Intent(this, ReaderActivity::class.java).putExtra(ReaderActivity.EXTRA_ID, manga.id))
+        }
     }
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = radius.toFloat()
