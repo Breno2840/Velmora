@@ -17,7 +17,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Estado atual
 
-- Versão: `0.1.0-beta09`.
+- Versão publicada: `0.1.0-beta10` (correção do verificador de atualizações em preparação para a beta11).
 - Plataforma: Android nativo (Kotlin).
 - `minSdk`: 23.
 - Importação implementada: CBZ, ZIP, CBR, RAR e imagens JPG/JPEG/PNG/WebP/BMP.
@@ -27,6 +27,17 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - **Teste pendente:** repetir a importação do RAR de aproximadamente 600 MB em um aparelho real. A compilação bem-sucedida não substitui esse teste.
 
 ## Histórico de versões
+
+### 0.1.0-beta11 — Correção do atualizador de betas
+
+- O verificador consulta a lista de Releases do GitHub, incluindo pré-lançamentos.
+- Releases beta com tags inválidas ou sem APK são ignoradas, evitando que uma publicação antiga interrompa a busca.
+- Erros de consulta continuam sendo apresentados como falha de verificação, em vez de afirmar incorretamente que o app está atualizado.
+
+### 0.1.0-beta10 — Publicação automatizada
+
+- Corrigida a numeração automática das versões beta e publicada a primeira Release assinada pela automação.
+
 
 ### 0.1.0-beta09 — Ajuste da área segura da interface
 
