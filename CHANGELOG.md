@@ -1,3 +1,9 @@
+## Em desenvolvimento — Efeito de virada de página
+
+- Criado um renderizador de virada com malha de imagem, curvatura, compressão em perspectiva e sombra dinâmica.
+- A animação é aplicada à navegação por deslize e aos controles de página anterior/próxima, respeitando a direção LTR/RTL.
+- A próxima página é preparada em segundo plano antes da animação para reduzir bloqueios durante a leitura.
+- A transição usa duração curta e aceleração suave; a página continua sendo exibida com ajuste à tela.
 ## Ajuste em desenvolvimento — Filtro de documentos do WhatsApp
 
 - A varredura automática agora ignora a pasta `WhatsApp Documents` (incluindo subpastas como `Sent`), evitando que ZIPs de documentos recebidos/enviados sejam classificados como mangás apenas por conterem imagens.
