@@ -1,3 +1,4 @@
+// Trigger automatic signed release after GH_RELEASE_TOKEN setup.
 plugins {
     id("com.android.application")
 }
