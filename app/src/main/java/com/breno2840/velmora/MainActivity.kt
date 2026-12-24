@@ -183,6 +183,20 @@ class MainActivity : Activity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { openReader(item) }
+                setOnLongClickListener {
+                    val message = if (item.sourcePath.isNotBlank()) {
+                        val source = File(item.sourcePath)
+                        "Nome: \${source.name}\nFormato: \${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: \${item.pageFiles.size}\n\nCaminho completo:\n\${item.sourcePath}"
+                    } else {
+                        "Este título foi importado para o armazenamento privado do Velmora."
+                    }
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(if (item.sourcePath.isNotBlank()) "Localização do arquivo" else "Arquivo importado")
+                        .setMessage(message)
+                        .setPositiveButton("Fechar", null)
+                        .show()
+                    true
+                }
             }
             val cover = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -211,7 +225,9 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(dp(178), dp(48)))
             val readingRtl = getSharedPreferences("velmora_reader_${item.id}", MODE_PRIVATE).getBoolean("direction_rtl", false)
             val readingPage = if (readingRtl) item.pageFiles.size - item.lastPage else item.lastPage + 1
-            val status = if (item.contentType == "epub") {
+            val status = if (item.sourcePath.isNotBlank()) {
+                "${item.pageFiles.size} páginas • arquivo local (segure para detalhes)"
+            } else if (item.contentType == "epub") {
                 if (item.hasProgress) "Continuar • capítulo ${item.lastPage + 1}" else "Livro EPUB • não iniciado"
             } else if (item.hasProgress) "Continuar • pág. $readingPage" else "${item.pageFiles.size} páginas"
             card.addView(label(status, 11, primary, true).apply {
