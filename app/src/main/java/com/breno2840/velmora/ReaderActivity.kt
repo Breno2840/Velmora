@@ -33,6 +33,7 @@ class ReaderActivity : Activity() {
     private lateinit var curlView: PageCurlView
     private var currentBitmap: Bitmap? = null
     private var pageTurnAnimator: ValueAnimator? = null
+    private var loadingTurnPage = false
     private lateinit var topBar: View
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
@@ -265,28 +266,35 @@ class ReaderActivity : Activity() {
     }
 
     private fun turnToPage(target: Int) {
-        if (target !in manga.pageFiles.indices || pageTurnAnimator?.isRunning == true) return
+        if (target !in manga.pageFiles.indices || pageTurnAnimator?.isRunning == true || loadingTurnPage) return
         val from = currentBitmap ?: return
-        val to = MangaLibraryStore.loadPageBitmap(this, manga, target, 1800) ?: return
-        navigatedThisSession = true
-        curlView.startTurn(from, to, target > page)
-        pageTurnAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 360L
-            interpolator = DecelerateInterpolator(1.4f)
-            addUpdateListener { curlView.progress = it.animatedValue as Float }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: android.animation.Animator) {
-                    page = target
-                    renderPage()
-                    pageTurnAnimator = null
+        loadingTurnPage = true
+        Thread {
+            val nextBitmap = MangaLibraryStore.loadPageBitmap(this, manga, target, 1800)
+            runOnUiThread {
+                loadingTurnPage = false
+                if (isFinishing || isDestroyed || nextBitmap == null || target !in manga.pageFiles.indices) return@runOnUiThread
+                navigatedThisSession = true
+                curlView.startTurn(from, nextBitmap, target > page)
+                pageTurnAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 360L
+                    interpolator = DecelerateInterpolator(1.4f)
+                    addUpdateListener { curlView.progress = it.animatedValue as Float }
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            page = target
+                            renderPage()
+                            pageTurnAnimator = null
+                        }
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            curlView.visibility = View.GONE
+                            pageTurnAnimator = null
+                        }
+                    })
+                    start()
                 }
-                override fun onAnimationCancel(animation: android.animation.Animator) {
-                    curlView.visibility = View.GONE
-                    pageTurnAnimator = null
-                }
-            })
-            start()
-        }
+            }
+        }.start()
     }
 
     private fun applyReaderAppearance() {
