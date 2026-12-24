@@ -175,3 +175,10 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 ## Em desenvolvimento — Limites da virada 3D
 - Limitada a superfície OpenGL à área efetivamente ocupada pela página, respeitando a proporção original e o modo de ajuste selecionado.
 - Impedido que a folha dobrada ultrapasse a página e invada as barras do leitor.
+
+## Em desenvolvimento — Refinamento da virada 3D
+- Aumentada a subdivisão da malha para uma curvatura visual mais contínua.
+- Suavizada a sombra interna e ajustada a iluminação junto à dobra.
+- Definida a cor neutra das faces da folha para evitar tonalização indesejada.
+- Separados os cliques de navegação dos gestos de arraste; toques durante uma virada em andamento são ignorados.
+- Reduzida a tolerância de movimento para distinguir melhor um toque de um arraste intencional.
