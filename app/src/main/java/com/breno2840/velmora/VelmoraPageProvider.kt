@@ -51,11 +51,11 @@ class VelmoraPageProvider(
     /** Pre-decodes nearby pages before the reader asks OpenGL to draw them. */
     fun preloadAround(displayIndex: Int, onComplete: (() -> Unit)? = null) {
         loader.execute {
-            val first = (displayIndex - 2).coerceAtLeast(0)
-            val last = (displayIndex + 2).coerceAtMost(pageCount - 1)
-            for (index in first..last) {
-                sourceBitmap(sourceIndexForDisplay(index))
-            }
+            // Prioritize the visible page and the page most likely to be
+            // turned next; distant pages can be decoded on demand later.
+            listOf(displayIndex - 1, displayIndex, displayIndex + 1)
+                .filter { it in 0 until pageCount }
+                .forEach { index -> sourceBitmap(sourceIndexForDisplay(index)) }
             onComplete?.invoke()
         }
     }
