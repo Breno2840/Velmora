@@ -1,0 +1,120 @@
+package com.breno2840.velmora
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.util.LruCache
+import com.breno2840.velmora.data.MangaItem
+import com.breno2840.velmora.data.MangaLibraryStore
+import com.irurueta.android.gl.curl.CurlPage
+import com.irurueta.android.gl.curl.CurlTextureView
+import java.util.concurrent.Executors
+
+/**
+ * Supplies on-demand page textures to the OpenGL curl renderer.
+ *
+ * Source pages stay in the app's normal disk cache. Only a small number of
+ * decoded pages are retained in memory, while each GL texture receives its
+ * own bitmap because CurlPage takes ownership and recycles supplied bitmaps.
+ */
+class VelmoraPageProvider(
+    context: Context,
+    private val item: MangaItem,
+    rtlInitially: Boolean,
+    private val originalSize: () -> Boolean
+) : CurlTextureView.PageProvider {
+
+    private val appContext = context.applicationContext
+    @Volatile private var rtl = rtlInitially
+    private val cache = object : LruCache<Int, Bitmap>(20 * 1024 * 1024) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+    }
+    private val loader = Executors.newSingleThreadExecutor()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    override val pageCount: Int
+        get() = item.pageFiles.size
+
+    fun setDirectionRightToLeft(value: Boolean) {
+        rtl = value
+    }
+
+    fun sourceIndexForDisplay(displayIndex: Int): Int =
+        if (rtl) item.pageFiles.lastIndex - displayIndex else displayIndex
+
+    fun displayIndexForSource(sourceIndex: Int): Int =
+        if (rtl) item.pageFiles.lastIndex - sourceIndex else sourceIndex
+
+    /** Pre-decodes nearby pages before the reader asks OpenGL to draw them. */
+    fun preloadAround(displayIndex: Int, onComplete: (() -> Unit)? = null) {
+        loader.execute {
+            val first = (displayIndex - 2).coerceAtLeast(0)
+            val last = (displayIndex + 2).coerceAtMost(pageCount - 1)
+            for (index in first..last) {
+                sourceBitmap(sourceIndexForDisplay(index))
+            }
+            onComplete?.invoke()
+        }
+    }
+
+    private fun sourceBitmap(sourceIndex: Int): Bitmap? {
+        if (sourceIndex !in item.pageFiles.indices) return null
+        cache.get(sourceIndex)?.let { if (!it.isRecycled) return it }
+        val decoded = runCatching {
+            MangaLibraryStore.loadPageBitmap(appContext, item, sourceIndex, 1400)
+        }.getOrNull() ?: return null
+        if (!decoded.isRecycled) cache.put(sourceIndex, decoded)
+        return decoded
+    }
+
+    override fun updatePage(
+        page: CurlPage,
+        width: Int,
+        height: Int,
+        index: Int,
+        backIndex: Int?
+    ) {
+        val front = renderPage(index, width, height)
+        if (backIndex == null) {
+            page.setTexture(front, CurlPage.SIDE_BOTH)
+        } else {
+            page.setTexture(front, CurlPage.SIDE_FRONT)
+            page.setTexture(renderPage(backIndex, width, height), CurlPage.SIDE_BACK)
+        }
+    }
+
+    private fun renderPage(displayIndex: Int, width: Int, height: Int): Bitmap {
+        val pageWidth = width.coerceAtLeast(1)
+        val pageHeight = height.coerceAtLeast(1)
+        val output = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.RGB_565)
+        val canvas = Canvas(output)
+        canvas.drawColor(Color.BLACK)
+
+        val source = sourceBitmap(sourceIndexForDisplay(displayIndex)) ?: return output
+        val destination = if (originalSize()) {
+            val left = (pageWidth - source.width) / 2f
+            val top = (pageHeight - source.height) / 2f
+            RectF(left, top, left + source.width, top + source.height)
+        } else {
+            val scale = minOf(
+                pageWidth.toFloat() / source.width,
+                pageHeight.toFloat() / source.height
+            )
+            val drawnWidth = source.width * scale
+            val drawnHeight = source.height * scale
+            val left = (pageWidth - drawnWidth) / 2f
+            val top = (pageHeight - drawnHeight) / 2f
+            RectF(left, top, left + drawnWidth, top + drawnHeight)
+        }
+        canvas.drawBitmap(source, null, destination, paint)
+        return output
+    }
+
+    fun close() {
+        loader.shutdown()
+        cache.evictAll()
+    }
+}
