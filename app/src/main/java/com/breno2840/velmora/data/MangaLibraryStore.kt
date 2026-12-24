@@ -3,6 +3,7 @@ package com.breno2840.velmora.data
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Environment
 import android.provider.OpenableColumns
 import com.github.junrar.Archive
 import org.json.JSONArray
@@ -12,8 +13,9 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
 
-data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0, val contentHash: String = "", val hasProgress: Boolean = false, val contentType: String = "images", val contentPath: String = "")
+data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0, val contentHash: String = "", val hasProgress: Boolean = false, val contentType: String = "images", val contentPath: String = "", val sourcePath: String = "")
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
 
@@ -37,7 +39,7 @@ object MangaLibraryStore {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val pages = item.optJSONArray("pages") ?: JSONArray()
                 MangaItem(item.optString("id"), item.optString("title", "Mangá"),
-                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0), item.optString("contentHash", ""), item.optBoolean("hasProgress", false), item.optString("contentType", "images"), item.optString("contentPath", ""))
+                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0), item.optString("contentHash", ""), item.optBoolean("hasProgress", false), item.optString("contentType", "images"), item.optString("contentPath", ""), item.optString("sourcePath", ""))
             }
         }.getOrDefault(emptyList())
     }
@@ -280,6 +282,114 @@ object MangaLibraryStore {
         }
     }
 
+
+    fun scanStorage(context: Context): Int {
+        val existing = all(context).toMutableList()
+        val knownPaths = existing.map { it.sourcePath }.filter { it.isNotBlank() }.toMutableSet()
+        val roots = mutableListOf<File>()
+        val primary = Environment.getExternalStorageDirectory()
+        if (primary.isDirectory) roots.add(primary)
+        File("/storage").listFiles()?.filter {
+            it.isDirectory && it.name != "emulated" && it.name != "self"
+        }?.forEach { roots.add(it) }
+        val comparator = com.breno2840.velmora.util.PageNameComparator()
+        val visited = HashSet<String>()
+        var added = 0
+        roots.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }.forEach { root ->
+            root.walkTopDown().onEnter { dir ->
+                val path = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
+                !dir.name.startsWith(".") && !path.contains("/Android/data/") &&
+                    !path.contains("/Android/obb/") && visited.add(path)
+            }.filter { it.isFile }.forEach fileLoop@{ file ->
+                val ext = file.extension.lowercase()
+                if (ext !in archiveExtensions) return@fileLoop
+                val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+                if (path in knownPaths || !file.canRead()) return@fileLoop
+                try {
+                    val names = if (ext == "cbz" || ext == "zip") {
+                        ZipFile(file).use { zip ->
+                            zip.entries().asSequence().filter { !it.isDirectory && isImage(it.name) }
+                                .map { it.name }.toList().sortedWith(comparator)
+                        }
+                    } else {
+                        Archive(file).use { rar ->
+                            val found = mutableListOf<String>()
+                            var header = rar.nextFileHeader()
+                            while (header != null) {
+                                val name = header.fileName ?: ""
+                                if (!header.isDirectory && !header.isEncrypted && isImage(name)) found.add(name)
+                                header = rar.nextFileHeader()
+                            }
+                            found.sortedWith(comparator)
+                        }
+                    }
+                    if (names.isEmpty()) return@fileLoop
+                    val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
+                    val id = "scan_" + digest.take(12).joinToString("") { "%02x".format(it) }
+                    if (existing.any { it.id == id }) return@fileLoop
+                    existing.add(MangaItem(id, file.nameWithoutExtension.ifBlank { "Publicação" },
+                        names, contentType = "archive", sourcePath = path))
+                    knownPaths.add(path)
+                    added++
+                } catch (_: Exception) {
+                    // Arquivos incompletos, criptografados ou incompatíveis são ignorados.
+                }
+            }
+        }
+        if (added > 0) save(context, existing)
+        return added
+    }
+
+    fun loadPageBitmap(context: Context, item: MangaItem, index: Int, maxDimension: Int): android.graphics.Bitmap? {
+        if (index !in item.pageFiles.indices) return null
+        val entryName = item.pageFiles[index]
+        val source = if (item.contentType == "archive") {
+            val archive = File(item.sourcePath)
+            if (!archive.isFile) return null
+            val cacheDir = File(context.cacheDir, "velmora-pages").apply { mkdirs() }
+            val key = MessageDigest.getInstance("SHA-256")
+                .digest((item.sourcePath + "|" + entryName + "|" + archive.length() + "|" + archive.lastModified()).toByteArray())
+                .take(16).joinToString("") { "%02x".format(it) }
+            File(cacheDir, "$key.img").also { cached ->
+                if (!cached.isFile || cached.length() == 0L) {
+                    val input = if (archive.extension.lowercase() in setOf("cbz", "zip")) {
+                        val zip = ZipFile(archive)
+                        val entry = zip.getEntry(entryName) ?: run { zip.close(); return null }
+                        zip.getInputStream(entry).also { stream ->
+                            // The stream owns the ZipFile lifetime through this wrapper.
+                        }
+                    } else {
+                        val rar = Archive(archive)
+                        val header = rar.nextFileHeader()
+                        var match = header
+                        while (match != null && match.fileName != entryName) match = rar.nextFileHeader()
+                        val selected = match ?: run { rar.close(); return null }
+                        rar.getInputStream(selected)
+                    }
+                    input.use { stream ->
+                        cached.outputStream().use { out ->
+                            val buffer = ByteArray(32 * 1024)
+                            var total = 0L
+                            var count: Int
+                            while (stream.read(buffer).also { count = it } > 0) {
+                                total += count
+                                require(total <= MAX_FILE_BYTES) { "Uma página excede o limite de 40 MB." }
+                                out.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                }
+            }
+        } else File(entryName)
+        if (!source.isFile) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) sample *= 2
+        return BitmapFactory.decodeFile(source.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) })
+    }
+
     fun delete(context: Context, id: String) {
         File(context.filesDir, "library/$id").deleteRecursively()
         save(context, all(context).filterNot { it.id == id })
@@ -292,7 +402,7 @@ object MangaLibraryStore {
             manga.pageFiles.forEach(pages::put)
             array.put(JSONObject().put("id", manga.id).put("title", manga.title)
                 .put("pages", pages).put("lastPage", manga.lastPage).put("contentHash", manga.contentHash)
-                .put("hasProgress", manga.hasProgress).put("contentType", manga.contentType).put("contentPath", manga.contentPath))
+                .put("hasProgress", manga.hasProgress).put("contentType", manga.contentType).put("contentPath", manga.contentPath).put("sourcePath", manga.sourcePath))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, array.toString()).apply()
     }

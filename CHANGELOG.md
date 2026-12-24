@@ -28,6 +28,16 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Histórico de versões
 
+### Em desenvolvimento — Biblioteca indexada sem duplicação
+
+- Adicionada a varredura do armazenamento compartilhado para localizar CBZ, CBR, ZIP e RAR sem copiá-los para o espaço privado do aplicativo.
+- A biblioteca registra a origem e a lista de páginas internas; a leitura extrai uma página por vez para cache temporário.
+- A busca inclui armazenamento interno e volumes removíveis acessíveis, ignora diretórios privados de outros aplicativos e evita cadastrar novamente a mesma origem.
+- No Android 11 ou superior, a varredura completa depende da autorização especial de acesso a todos os arquivos concedida pelo usuário nas configurações do sistema.
+- A indexação direta de EPUB/PDF e o agrupamento automático de imagens soltas permanecem como etapas seguintes; EPUBs já importados continuam preservados.
+
+## Histórico de versões
+
 ### 0.1.0-beta11 — Correção do atualizador de betas
 
 - O verificador consulta a lista de Releases do GitHub, incluindo pré-lançamentos.
@@ -114,7 +124,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## Próximas etapas
 
-1. Testar a beta05 com o RAR real de aproximadamente 600 MB, observar o indicador durante a cópia/extração e confirmar que a importação termina sem fechar o app.
+1. Testar a varredura automática e a leitura direta de CBZ/CBR/RAR/ZIP grandes, confirmando que os arquivos originais não são duplicados.
 2. Importar o mesmo arquivo novamente (inclusive renomeado) e confirmar que o Velmora avisa sobre a duplicata sem criar outro item.
 3. Verificar ordem das páginas, abertura do título e persistência do progresso após fechar e reabrir o Velmora.
 4. Melhorar a biblioteca: capas reais, estante/carrossel e identificação do tipo de publicação.
@@ -125,7 +135,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 ## Limites e observações da beta
 
 - O limite atual de importação RAR é 1 GB para o arquivo compactado e 1 GB para o conteúdo extraído; cada imagem pode ter até 40 MB.
-- A importação exige espaço livre para o arquivo temporário e as páginas extraídas.
+- A importação manual antiga ainda copia arquivos para o armazenamento privado. Os itens encontrados pela biblioteca automática mantêm a origem e usam cache temporário por página.
 - Arquivos RAR protegidos por senha ainda não são suportados.
 - Os limites e o comportamento com arquivos grandes precisam ser confirmados em aparelhos reais.
 - PDF, capas reais e agrupamento avançado ainda não estão implementados. O suporte EPUB inicial inclui importação offline, navegação por capítulos, ajuste de texto, temas claro/sépia/escuro e progresso por capítulo.

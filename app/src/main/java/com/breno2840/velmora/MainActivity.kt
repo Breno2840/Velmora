@@ -4,6 +4,12 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.ProgressDialog
 import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.BitmapFactory
@@ -52,6 +58,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = surface
         setContentView(buildHome())
         refreshLibrary()
+        window.decorView.postDelayed({ ensureStorageAccess() }, 700)
         window.decorView.postDelayed({ checkForUpdates(silent = true) }, 1800)
     }
 
@@ -104,6 +111,12 @@ class MainActivity : Activity() {
             setOnClickListener { openImporter() }
         }
         column.addView(importButton, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(18) })
+        val scanButton = MaterialButton(this).apply {
+            text = "⌕  Buscar arquivos no dispositivo"; isAllCaps = false; textSize = 14f
+            setTextColor(textColor); backgroundTintList = android.content.res.ColorStateList.valueOf(surface)
+            cornerRadius = dp(16); setOnClickListener { ensureStorageAccess(force = true) }
+        }
+        column.addView(scanButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         column.addView(label("LEITURA RECENTE", 11, muted, true).apply {
             letterSpacing = 0.14f; setPadding(0, dp(30), 0, dp(10))
         })
@@ -175,18 +188,10 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = rounded(Color.rgb(49, 43, 39), dp(12))
                 clipToOutline = true
-                val firstPage = item.pageFiles.firstOrNull()?.let(::File)
-                if (firstPage != null && firstPage.exists()) {
+                if (item.pageFiles.isNotEmpty()) {
                     val targetCover = this
                     executor.execute {
-                        val bitmap = runCatching {
-                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                            BitmapFactory.decodeFile(firstPage.absolutePath, bounds)
-                            var sample = 1
-                            while (bounds.outWidth / sample > 600 || bounds.outHeight / sample > 900) sample *= 2
-                            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                            BitmapFactory.decodeFile(firstPage.absolutePath, options)
-                        }.getOrNull()
+                        val bitmap = runCatching { MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 900) }.getOrNull()
                         runOnUiThread {
                             if (bitmap != null && targetCover.parent != null && !isFinishing && !isDestroyed) {
                                 targetCover.setImageBitmap(bitmap)
@@ -349,6 +354,57 @@ class MainActivity : Activity() {
             packageManager.canRequestPackageInstalls()) {
             installOrRequestPermission()
         }
+        if (hasStorageAccess() && !scanInProgress) runStorageScan()
+    }
+
+    private var scanInProgress = false
+    private fun hasStorageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    private fun ensureStorageAccess(force: Boolean = false) {
+        if (hasStorageAccess()) { runStorageScan(); return }
+        if (Build.VERSION.SDK_INT >= 30) {
+            AlertDialog.Builder(this).setTitle("Biblioteca automática")
+                .setMessage("Para localizar publicações em todo o armazenamento, o Android precisa autorizar o acesso a arquivos. O Velmora usará esse acesso para encontrar e ler arquivos compatíveis, sem copiá-los para a biblioteca.")
+                .setNegativeButton("Agora não", null)
+                .setPositiveButton("Continuar") { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                }.show()
+        } else {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), REQUEST_STORAGE)
+        }
+    }
+
+    private fun runStorageScan() {
+        if (scanInProgress || !hasStorageAccess()) return
+        scanInProgress = true
+        if (::importStatus.isInitialized) {
+            importStatus.visibility = View.VISIBLE
+            importStatusText.text = "Procurando publicações no dispositivo…"
+        }
+        executor.execute {
+            val result = runCatching { MangaLibraryStore.scanStorage(this) }
+            runOnUiThread {
+                scanInProgress = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (::importStatus.isInitialized) importStatus.visibility = View.GONE
+                refreshLibrary()
+                result.onSuccess { count ->
+                    if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s), sem copiar os arquivos.", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(this, error.message ?: "Não foi possível pesquisar o armazenamento.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_STORAGE && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) runStorageScan()
     }
 
     private fun openImporter() {
@@ -428,5 +484,5 @@ class MainActivity : Activity() {
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_IMPORT = 4102 }
+    companion object { private const val REQUEST_IMPORT = 4102; private const val REQUEST_STORAGE = 4103 }
 }

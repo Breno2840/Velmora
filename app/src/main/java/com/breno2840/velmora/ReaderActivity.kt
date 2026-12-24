@@ -185,12 +185,7 @@ class ReaderActivity : Activity() {
 
     private fun renderPage() {
         val path = manga.pageFiles[page]
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        var sample = 1
-        while (bounds.outWidth / sample > 1800 || bounds.outHeight / sample > 1800) sample *= 2
-        image.setImageBitmap(BitmapFactory.decodeFile(path,
-            BitmapFactory.Options().apply { inSampleSize = sample.coerceAtLeast(1) }))
+        image.setImageBitmap(MangaLibraryStore.loadPageBitmap(this, manga, page, 1800))
         updatePageCounter()
         pageSeekBar.progress = if (rtl) manga.pageFiles.lastIndex - page else page
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
