@@ -10,8 +10,6 @@ on:
       - "*.gradle.kts"
       - "gradle/**"
       - "gradle.properties"
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -43,10 +41,14 @@ jobs:
         run: |
           VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
           CODE=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
-          [[ "$VERSION" =~ ^(.*-beta)([0-9]+)$ ]]
-          PREFIX="${BASH_REMATCH[1]}"
-          BETA=$((BASH_REMATCH[2] + 1))
-          NEW_VERSION="${PREFIX}${BETA}"
+          BETA=$(printf '%s' "$VERSION" | sed -n 's/^.*-beta\([0-9][0-9]*\)$/\1/p')
+          if [ -z "$BETA" ]; then
+            echo "VersionName inválido para beta: $VERSION"
+            exit 1
+          fi
+          PREFIX="${VERSION%-beta*}-beta"
+          NEXT_BETA=$((10#$BETA + 1))
+          NEW_VERSION="${PREFIX}${NEXT_BETA}"
           NEW_CODE=$((CODE + 1))
           sed -i "s/versionCode = ${CODE}/versionCode = ${NEW_CODE}/" app/build.gradle.kts
           sed -i "s/versionName = \"${VERSION}\"/versionName = \"${NEW_VERSION}\"/" app/build.gradle.kts
