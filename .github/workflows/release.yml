@@ -10,6 +10,7 @@ on:
       - "*.gradle.kts"
       - "gradle/**"
       - "gradle.properties"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       release_tag:
