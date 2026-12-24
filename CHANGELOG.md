@@ -171,3 +171,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Arquivos RAR protegidos por senha ainda não são suportados.
 - Os limites e o comportamento com arquivos grandes precisam ser confirmados em aparelhos reais.
 - PDF, capas reais e agrupamento avançado ainda não estão implementados. O suporte EPUB inicial inclui importação offline, navegação por capítulos, ajuste de texto, temas claro/sépia/escuro e progresso por capítulo.
+
+## Em desenvolvimento — Limites da virada 3D
+- Limitada a superfície OpenGL à área efetivamente ocupada pela página, respeitando a proporção original e o modo de ajuste selecionado.
+- Impedido que a folha dobrada ultrapasse a página e invada as barras do leitor.
