@@ -301,7 +301,7 @@ object MangaLibraryStore {
                 val normalizedPath = path.lowercase()
                 !dir.name.startsWith(".") && !path.contains("/Android/data/") &&
                     !path.contains("/Android/obb/") &&
-                    !normalizedPath.contains("/whatsapp documents/") &&
+                    !normalizedPath.contains("/whatsapp documents") &&
                     visited.add(path)
             }.filter { it.isFile }.forEach fileLoop@{ file ->
                 val ext = file.extension.lowercase()
