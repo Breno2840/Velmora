@@ -182,3 +182,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Definida a cor neutra das faces da folha para evitar tonalização indesejada.
 - Separados os cliques de navegação dos gestos de arraste; toques durante uma virada em andamento são ignorados.
 - Reduzida a tolerância de movimento para distinguir melhor um toque de um arraste intencional.
+
+## Em desenvolvimento — Ajuste automático de página
+- A preferência de escala foi atualizada para que instalações existentes iniciem em Ajustar à tela, evitando páginas exibidas no tamanho nativo reduzido.
+- A opção Tamanho original continua disponível nas configurações do leitor.
