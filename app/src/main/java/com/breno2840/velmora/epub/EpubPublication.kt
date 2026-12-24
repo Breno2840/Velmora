@@ -53,7 +53,7 @@ data class EpubPublication(val title: String, val chapters: List<EpubChapter>) {
             val chapters = spine.mapNotNull { id ->
                 val item = manifest[id] ?: return@mapNotNull null
                 if (item.second !in setOf("application/xhtml+xml", "text/html")) return@mapNotNull null
-                val resolved = URI(base.toURI()).resolve(item.first).normalize()
+                val resolved = base.toURI().resolve(item.first).normalize()
                 val file = File(resolved)
                 if (!file.canonicalPath.startsWith(directory.canonicalPath + File.separator) || !file.isFile) null
                 else EpubChapter(file.nameWithoutExtension.replace('_', ' '), file)
