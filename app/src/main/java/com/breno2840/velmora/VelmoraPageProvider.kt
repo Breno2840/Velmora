@@ -77,13 +77,19 @@ class VelmoraPageProvider(
         index: Int,
         backIndex: Int?
     ) {
-        val front = renderPage(index, width, height)
-        if (backIndex == null) {
-            page.setTexture(front, CurlPage.SIDE_BOTH)
+        // Comic/manga files are single-sided page images. Give the reverse
+        // side a paper surface so the following page remains visible beneath it.
+        page.setTexture(renderPage(index, width, height), CurlPage.SIDE_FRONT)
+        val back = if (backIndex != null) {
+            renderPage(backIndex, width, height)
         } else {
-            page.setTexture(front, CurlPage.SIDE_FRONT)
-            page.setTexture(renderPage(backIndex, width, height), CurlPage.SIDE_BACK)
+            Bitmap.createBitmap(
+                width.coerceAtLeast(1),
+                height.coerceAtLeast(1),
+                Bitmap.Config.RGB_565
+            ).apply { eraseColor(Color.WHITE) }
         }
+        page.setTexture(back, CurlPage.SIDE_BACK)
     }
 
     private fun renderPage(displayIndex: Int, width: Int, height: Int): Bitmap {
