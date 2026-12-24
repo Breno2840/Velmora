@@ -121,4 +121,5 @@ jobs:
           target_commitish: main
           generate_release_notes: true
           prerelease: true
+          token: ${{ secrets.GH_RELEASE_TOKEN }}
           files: app/build/outputs/apk/release/app-release.apk
