@@ -177,6 +177,7 @@ class MainActivity : Activity() {
                 clipToOutline = true
                 val firstPage = item.pageFiles.firstOrNull()?.let(::File)
                 if (firstPage != null && firstPage.exists()) {
+                    val targetCover = this
                     executor.execute {
                         val bitmap = runCatching {
                             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -187,8 +188,8 @@ class MainActivity : Activity() {
                             BitmapFactory.decodeFile(firstPage.absolutePath, options)
                         }.getOrNull()
                         runOnUiThread {
-                            if (bitmap != null && cover.parent != null && !isFinishing && !isDestroyed) {
-                                cover.setImageBitmap(bitmap)
+                            if (bitmap != null && targetCover.parent != null && !isFinishing && !isDestroyed) {
+                                targetCover.setImageBitmap(bitmap)
                             }
                         }
                     }
