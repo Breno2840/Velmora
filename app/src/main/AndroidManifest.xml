@@ -9,6 +9,7 @@
         android:label="Velmora"
         android:supportsRtl="true"
         android:theme="@style/Theme.Velmora">
+        <activity android:name=".EpubReaderActivity" android:exported="false" />
         <activity android:name=".ReaderActivity" android:exported="false" android:screenOrientation="unspecified" />
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
