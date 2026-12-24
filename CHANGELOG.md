@@ -1,4 +1,12 @@
-## Em desenvolvimento — Virada de página controlada pelo dedo
+## Em desenvolvimento — Virada de página 3D com OpenGL
+
+- Substituído o efeito de compressão/sombra simulado por um renderizador de page curl baseado em OpenGL ES.
+- A página agora é deformada por uma malha 3D, com frente e verso, curvatura e sombras durante o arraste.
+- O gesto de virar é controlado diretamente pelo dedo; ao soltar, a folha conclui ou desfaz a virada.
+- Integrado o provedor de páginas à biblioteca local, com pré-carregamento de páginas próximas e cache de memória limitado.
+- Mantidos os modos LTR/RTL, o progresso por publicação, a navegação direta e os controles do leitor.
+- Dependência licenciada sob Apache 2.0, compatível com o minSdk 23 atual.
+
 
 - Adicionado gesto de segurar um dos cantos da página e arrastar lentamente para acompanhar a dobra em tempo real.
 - A folha agora responde ao deslocamento horizontal e ao levantamento vertical do dedo, com malha mais densa e sombra variável.
