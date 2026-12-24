@@ -89,12 +89,12 @@ class ReaderActivity : Activity() {
         // OpenGL ES page mesh: the library owns the finger-tracking curl,
         // front/back textures, paper curvature and dynamic shadows.
         curlView = CurlTextureView(this).apply {
-            maxCurlSplitsInMesh = 20
+            maxCurlSplitsInMesh = 40
             drawShadowInMesh = true
-            shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.62f)
+            shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.46f)
             shadowOuterColorInMesh = floatArrayOf(0f, 0f, 0f, 0f)
-            colorFactorOffsetInMesh = 0.28f
-            animationDurationTime = 420
+            colorFactorOffsetInMesh = 0.45f
+            animationDurationTime = 520
             pageJumpDurationTime = 520L
             allowLastPageCurl = false
             setBackgroundColor(Color.TRANSPARENT)
@@ -203,6 +203,9 @@ class ReaderActivity : Activity() {
         }
         curlView.pageClickListener = object : CurlTextureView.PageClickListener {
             override fun onPageClick(view: CurlTextureView, currentIndex: Int): Boolean {
+                // CurlTextureView owns drag gestures. Only handle a genuine tap here,
+                // and ignore taps while a curl/settling animation is already active.
+                if (touchMoved || view.curlState != CurlTextureView.CURL_NONE) return true
                 handlePageTap(lastTapX)
                 return true
             }
@@ -217,8 +220,8 @@ class ReaderActivity : Activity() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     lastTapX = event.x
-                    if (kotlin.math.abs(event.x - touchDownX) > dp(22) ||
-                        kotlin.math.abs(event.y - touchDownY) > dp(22)) {
+                    if (kotlin.math.abs(event.x - touchDownX) > dp(12) ||
+                        kotlin.math.abs(event.y - touchDownY) > dp(12)) {
                         touchMoved = true
                     }
                 }
