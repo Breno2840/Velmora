@@ -1,3 +1,11 @@
+## Em desenvolvimento — Virada de página controlada pelo dedo
+
+- Adicionado gesto de segurar um dos cantos da página e arrastar lentamente para acompanhar a dobra em tempo real.
+- A folha agora responde ao deslocamento horizontal e ao levantamento vertical do dedo, com malha mais densa e sombra variável.
+- Ao soltar, a virada termina suavemente quando já avançou o suficiente; caso contrário, a página retorna.
+- Aumentada a duração da transição automática para reduzir a sensação de troca instantânea.
+- Mantidos os gestos de deslizar e os controles anterior/próxima.
+
 ## Em desenvolvimento — Efeito de virada de página
 
 - Criado um renderizador de virada com malha de imagem, curvatura, compressão em perspectiva e sombra dinâmica.
