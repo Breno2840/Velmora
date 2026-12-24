@@ -283,8 +283,8 @@ class ReaderActivity : Activity() {
     private fun handlePageTap(x: Float) {
         if (tapNavigation) {
             when {
-                x < width * 0.32f -> if (rtl) nextPage() else previousPage()
-                x > width * 0.68f -> if (rtl) previousPage() else nextPage()
+                x < curlView.width * 0.32f -> if (rtl) nextPage() else previousPage()
+                x > curlView.width * 0.68f -> if (rtl) previousPage() else nextPage()
                 else -> toggleBars()
             }
         } else {
