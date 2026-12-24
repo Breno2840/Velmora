@@ -186,7 +186,7 @@ class MainActivity : Activity() {
                 setOnLongClickListener {
                     val message = if (item.sourcePath.isNotBlank()) {
                         val source = File(item.sourcePath)
-                        "Nome: \${source.name}\nFormato: \${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: \${item.pageFiles.size}\n\nCaminho completo:\n\${item.sourcePath}"
+                        "Nome: ${source.name}\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: ${item.pageFiles.size}\n\nCaminho completo:\n${item.sourcePath}"
                     } else {
                         "Este título foi importado para o armazenamento privado do Velmora."
                     }
