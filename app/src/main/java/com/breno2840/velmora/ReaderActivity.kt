@@ -29,6 +29,7 @@ class ReaderActivity : Activity() {
     private lateinit var manga: MangaItem
     private lateinit var image: ImageView
     private lateinit var curlView: CurlTextureView
+    private lateinit var readerRoot: FrameLayout
     private lateinit var pageProvider: VelmoraPageProvider
     private var currentBitmap: Bitmap? = null
     private var touchDownX = 0f
@@ -78,6 +79,7 @@ class ReaderActivity : Activity() {
             else if (rtl) manga.pageFiles.lastIndex else 0
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        readerRoot = root
         image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             isClickable = false
@@ -97,7 +99,7 @@ class ReaderActivity : Activity() {
             allowLastPageCurl = false
             setBackgroundColor(Color.TRANSPARENT)
         }
-        root.addView(curlView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(curlView, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -179,6 +181,7 @@ class ReaderActivity : Activity() {
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         setContentView(root)
+        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCurlBounds() }
         applyReaderAppearance()
 
         pageProvider = VelmoraPageProvider(this, manga, rtl) {
@@ -248,6 +251,7 @@ class ReaderActivity : Activity() {
     private fun renderPage() {
         currentBitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 1800)
         image.setImageBitmap(currentBitmap)
+        updateCurlBounds()
         updatePageCounter()
         val displayIndex = if (::pageProvider.isInitialized) {
             pageProvider.displayIndexForSource(page)
@@ -257,6 +261,40 @@ class ReaderActivity : Activity() {
         MangaLibraryStore.updateProgress(this, manga.id, page)
         if (::curlView.isInitialized && curlView.pageProvider != null) {
             curlView.setCurrentIndex(displayIndex)
+        }
+    }
+
+
+    /**
+     * Keep the OpenGL surface exactly inside the displayed page rectangle.
+     * A full-screen CurlTextureView makes the curl mesh use the entire device
+     * viewport, allowing the folded sheet to spill over the page and reader bars.
+     */
+    private fun updateCurlBounds() {
+        if (!::readerRoot.isInitialized || !::curlView.isInitialized) return
+        val rootWidth = readerRoot.width
+        val rootHeight = readerRoot.height
+        val bitmap = currentBitmap
+        if (rootWidth <= 0 || rootHeight <= 0 || bitmap == null ||
+            bitmap.width <= 0 || bitmap.height <= 0) return
+
+        val scale = if (fitMode == ORIGINAL_SIZE) {
+            1f
+        } else {
+            minOf(
+                rootWidth.toFloat() / bitmap.width,
+                rootHeight.toFloat() / bitmap.height
+            )
+        }
+        val pageWidth = (bitmap.width * scale).toInt().coerceIn(1, rootWidth)
+        val pageHeight = (bitmap.height * scale).toInt().coerceIn(1, rootHeight)
+        val params = curlView.layoutParams as FrameLayout.LayoutParams
+        if (params.width != pageWidth || params.height != pageHeight ||
+            params.gravity != Gravity.CENTER) {
+            params.width = pageWidth
+            params.height = pageHeight
+            params.gravity = Gravity.CENTER
+            curlView.layoutParams = params
         }
     }
 
