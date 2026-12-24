@@ -77,6 +77,10 @@ class VelmoraPageProvider(
         index: Int,
         backIndex: Int?
     ) {
+        // Keep both paper faces color-neutral; the renderer applies its own
+        // grayscale lighting and shadows around the fold.
+        page.setColor(Color.WHITE, CurlPage.SIDE_BOTH)
+
         // Comic/manga files are single-sided page images. Give the reverse
         // side a paper surface so the following page remains visible beneath it.
         page.setTexture(renderPage(index, width, height), CurlPage.SIDE_FRONT)
