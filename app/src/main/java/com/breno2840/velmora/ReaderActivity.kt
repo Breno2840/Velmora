@@ -43,6 +43,16 @@ class ReaderActivity : Activity() {
     private var navigatedThisSession = false
     private var downX = 0f
     private var downY = 0f
+    private var cornerGestureActive = false
+    private var cornerReady = false
+    private var cornerForward = true
+    private var cornerTarget = -1
+    private var cornerStartX = 0f
+    private var cornerStartY = 0f
+    private var cornerLastX = 0f
+    private var cornerLastY = 0f
+    private var cornerProgress = 0f
+    private var cornerLift = 0f
     private var rtl = false
     private var tapNavigation = true
     private var swipeNavigation = true
@@ -86,22 +96,48 @@ class ReaderActivity : Activity() {
                     MotionEvent.ACTION_DOWN -> {
                         downX = event.x
                         downY = event.y
+                        cornerGestureActive = false
+                        cornerReady = false
+                        cornerProgress = 0f
+                        if (beginCornerGesture(event.x, event.y)) {
+                            true
+                        } else {
+                            true
+                        }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (cornerGestureActive) {
+                            cornerLastX = event.x
+                            cornerLastY = event.y
+                            updateCornerDrag(event.x, event.y)
+                        }
                         true
                     }
                     MotionEvent.ACTION_UP -> {
-                        val dx = event.x - downX
-                        val dy = event.y - downY
-                        if (abs(dx) > dp(48) && abs(dx) > abs(dy)) {
-                            if (swipeNavigation) {
-                                if ((!rtl && dx < 0) || (rtl && dx > 0)) nextPage() else previousPage()
+                        if (cornerGestureActive) {
+                            cornerLastX = event.x
+                            cornerLastY = event.y
+                            updateCornerDrag(event.x, event.y)
+                            finishCornerGesture(cornerProgress >= 0.28f)
+                        } else {
+                            val dx = event.x - downX
+                            val dy = event.y - downY
+                            if (abs(dx) > dp(48) && abs(dx) > abs(dy)) {
+                                if (swipeNavigation) {
+                                    if ((!rtl && dx < 0) || (rtl && dx > 0)) nextPage() else previousPage()
+                                }
+                            } else if (abs(dx) < dp(24) && abs(dy) < dp(24)) {
+                                if (tapNavigation && event.x < width * 0.32f) {
+                                    if (rtl) nextPage() else previousPage()
+                                } else if (tapNavigation && event.x > width * 0.68f) {
+                                    if (rtl) previousPage() else nextPage()
+                                } else toggleBars()
                             }
-                        } else if (abs(dx) < dp(24) && abs(dy) < dp(24)) {
-                            if (tapNavigation && event.x < width * 0.32f) {
-                                if (rtl) nextPage() else previousPage()
-                            } else if (tapNavigation && event.x > width * 0.68f) {
-                                if (rtl) previousPage() else nextPage()
-                            } else toggleBars()
                         }
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL -> {
+                        if (cornerGestureActive) finishCornerGesture(false)
                         true
                     }
                     else -> true
@@ -255,6 +291,106 @@ class ReaderActivity : Activity() {
         dialog.show()
     }
 
+    private fun beginCornerGesture(x: Float, y: Float): Boolean {
+        val nearHorizontalEdge = x <= dp(76) || x >= image.width - dp(76)
+        val nearVerticalEdge = y <= dp(104) || y >= image.height - dp(104)
+        if (!nearHorizontalEdge || !nearVerticalEdge || pageTurnAnimator?.isRunning == true || loadingTurnPage) {
+            return false
+        }
+
+        val startsOnRight = x > image.width / 2f
+        cornerForward = if (rtl) !startsOnRight else startsOnRight
+        val target = if (cornerForward) {
+            if (rtl) page - 1 else page + 1
+        } else {
+            if (rtl) page + 1 else page - 1
+        }
+        if (target !in manga.pageFiles.indices) return false
+
+        cornerGestureActive = true
+        cornerReady = false
+        cornerTarget = target
+        cornerStartX = x
+        cornerStartY = y
+        cornerLastX = x
+        cornerLastY = y
+        cornerProgress = 0f
+        cornerLift = 0f
+        val from = currentBitmap ?: return false
+
+        Thread {
+            val nextBitmap = MangaLibraryStore.loadPageBitmap(this, manga, target, 1800)
+            runOnUiThread {
+                if (!cornerGestureActive || isFinishing || isDestroyed || nextBitmap == null) return@runOnUiThread
+                curlView.startTurn(from, nextBitmap, target > page)
+                cornerReady = true
+                updateCornerDrag(cornerLastX, cornerLastY)
+            }
+        }.start()
+        return true
+    }
+
+    private fun updateCornerDrag(x: Float, y: Float) {
+        val horizontalDistance = if (cornerStartX > image.width / 2f) {
+            cornerStartX - x
+        } else {
+            x - cornerStartX
+        }
+        cornerProgress = (horizontalDistance / (image.width * 0.78f)).coerceIn(0f, 0.96f)
+
+        val verticalDistance = if (cornerStartY < image.height / 2f) {
+            y - cornerStartY
+        } else {
+            cornerStartY - y
+        }
+        cornerLift = (verticalDistance / (image.height * 0.22f)).coerceIn(0f, 1f)
+        if (cornerReady) curlView.updateDrag(cornerProgress, cornerLift)
+    }
+
+    private fun finishCornerGesture(commit: Boolean) {
+        if (!cornerGestureActive) return
+        if (!cornerReady) {
+            cornerGestureActive = false
+            return
+        }
+
+        val start = cornerProgress
+        val end = if (commit) 1f else 0f
+        val distance = abs(end - start)
+        val duration = (if (commit) 720L else 420L)
+            .let { (it * distance).toLong().coerceAtLeast(160L) }
+
+        pageTurnAnimator?.cancel()
+        pageTurnAnimator = ValueAnimator.ofFloat(start, end).apply {
+            this.duration = duration
+            interpolator = DecelerateInterpolator(if (commit) 1.1f else 1.7f)
+            addUpdateListener {
+                curlView.updateDrag(it.animatedValue as Float, cornerLift)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (commit) {
+                        page = cornerTarget
+                        navigatedThisSession = true
+                    }
+                    cornerGestureActive = false
+                    cornerReady = false
+                    curlView.visibility = View.GONE
+                    pageTurnAnimator = null
+                    if (commit) renderPage()
+                }
+
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cornerGestureActive = false
+                    cornerReady = false
+                    curlView.visibility = View.GONE
+                    pageTurnAnimator = null
+                }
+            })
+            start()
+        }
+    }
+
     private fun nextPage() {
         val target = if (rtl) page - 1 else page + 1
         turnToPage(target)
@@ -277,9 +413,9 @@ class ReaderActivity : Activity() {
                 navigatedThisSession = true
                 curlView.startTurn(from, nextBitmap, target > page)
                 pageTurnAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                    duration = 360L
+                    duration = 680L
                     interpolator = DecelerateInterpolator(1.4f)
-                    addUpdateListener { curlView.progress = it.animatedValue as Float }
+                    addUpdateListener { curlView.updateDrag(it.animatedValue as Float, 0.28f) }
                     addListener(object : android.animation.AnimatorListenerAdapter() {
                         override fun onAnimationEnd(animation: android.animation.Animator) {
                             page = target
