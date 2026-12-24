@@ -549,6 +549,6 @@ class ReaderActivity : Activity() {
         private const val KEY_SWIPE = "swipe_navigation"
         private const val KEY_COUNTER = "show_page_counter"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
-        private const val KEY_FIT = "fit_mode"
+        private const val KEY_FIT = "fit_mode_v2"
     }
 }
