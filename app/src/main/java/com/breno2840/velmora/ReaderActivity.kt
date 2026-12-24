@@ -1,6 +1,9 @@
 package com.breno2840.velmora
 
 import android.app.Activity
+import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.view.animation.DecelerateInterpolator
 import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -27,6 +30,9 @@ import kotlin.math.abs
 class ReaderActivity : Activity() {
     private lateinit var manga: MangaItem
     private lateinit var image: ImageView
+    private lateinit var curlView: PageCurlView
+    private var currentBitmap: Bitmap? = null
+    private var pageTurnAnimator: ValueAnimator? = null
     private lateinit var topBar: View
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
@@ -102,6 +108,8 @@ class ReaderActivity : Activity() {
             }
         }
         root.addView(image, FrameLayout.LayoutParams(-1, -1))
+        curlView = PageCurlView(this).apply { visibility = View.GONE }
+        root.addView(curlView, FrameLayout.LayoutParams(-1, -1))
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -184,8 +192,9 @@ class ReaderActivity : Activity() {
     }
 
     private fun renderPage() {
-        val path = manga.pageFiles[page]
-        image.setImageBitmap(MangaLibraryStore.loadPageBitmap(this, manga, page, 1800))
+        currentBitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 1800)
+        image.setImageBitmap(currentBitmap)
+        curlView.visibility = View.GONE
         updatePageCounter()
         pageSeekBar.progress = if (rtl) manga.pageFiles.lastIndex - page else page
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
@@ -247,12 +256,37 @@ class ReaderActivity : Activity() {
 
     private fun nextPage() {
         val target = if (rtl) page - 1 else page + 1
-        if (target in manga.pageFiles.indices) { page = target; navigatedThisSession = true; renderPage() }
+        turnToPage(target)
     }
 
     private fun previousPage() {
         val target = if (rtl) page + 1 else page - 1
-        if (target in manga.pageFiles.indices) { page = target; navigatedThisSession = true; renderPage() }
+        turnToPage(target)
+    }
+
+    private fun turnToPage(target: Int) {
+        if (target !in manga.pageFiles.indices || pageTurnAnimator?.isRunning == true) return
+        val from = currentBitmap ?: return
+        val to = MangaLibraryStore.loadPageBitmap(this, manga, target, 1800) ?: return
+        navigatedThisSession = true
+        curlView.startTurn(from, to, target > page)
+        pageTurnAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 360L
+            interpolator = DecelerateInterpolator(1.4f)
+            addUpdateListener { curlView.progress = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    page = target
+                    renderPage()
+                    pageTurnAnimator = null
+                }
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    curlView.visibility = View.GONE
+                    pageTurnAnimator = null
+                }
+            })
+            start()
+        }
     }
 
     private fun applyReaderAppearance() {
