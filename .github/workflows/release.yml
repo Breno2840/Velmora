@@ -42,8 +42,8 @@ jobs:
           VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
           CODE=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
           BETA=$(printf '%s' "$VERSION" | sed -n 's/^.*-beta\([0-9][0-9]*\)$/\1/p')
-          if [ -z "$BETA" ]; then
-            echo "VersionName inválido para beta: $VERSION"
+          if [ -z "$BETA" ] || [ -z "$CODE" ]; then
+            echo "Versão beta ou versionCode inválido: $VERSION / $CODE"
             exit 1
           fi
           PREFIX="${VERSION%-beta*}-beta"
@@ -58,7 +58,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add app/build.gradle.kts
           git commit -m "chore: bump version to ${NEW_VERSION}"
-          git push
+
+          # Rebase on the latest main and retry if another push wins the race.
+          PUSHED=0
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then
+              PUSHED=1
+              break
+            fi
+            echo "Push concorrente detectado (tentativa ${attempt}); tentando novamente."
+            sleep $((attempt * 2))
+          done
+          if [ "$PUSHED" -ne 1 ]; then
+            echo "Não foi possível publicar o bump após 5 tentativas."
+            exit 1
+          fi
           echo "tag=v${NEW_VERSION}" >> "$GITHUB_OUTPUT"
           echo "version_code=${NEW_CODE}" >> "$GITHUB_OUTPUT"
 
