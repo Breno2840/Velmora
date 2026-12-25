@@ -104,31 +104,45 @@ class ReaderActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(8), dp(14), dp(8))
+            setPadding(dp(12), dp(7), dp(12), dp(7))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xD9101010.toInt())
-                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat())
+                setColor(0xE61D201E.toInt())
+                cornerRadius = dp(19).toFloat()
+                setStroke(dp(1), 0x263B403B)
             }
-            elevation = dp(8).toFloat()
+            elevation = dp(10).toFloat()
         }
         val back = TextView(this).apply {
-            text = "‹"; textSize = 32f; setTextColor(Color.WHITE)
+            text = "‹"; textSize = 30f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF303430.toInt()); cornerRadius = dp(14).toFloat()
+            }
+            contentDescription = "Voltar à biblioteca"
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
-            text = manga.title; textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            text = manga.title; textSize = 14f; setTextColor(0xFFF2F0EA.toInt())
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(12), 0, dp(6), 0)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         }
         pageCounter = TextView(this).apply {
-            setTextColor(Color.WHITE); textSize = 12f
-            setPadding(dp(8), 0, dp(12), 0)
+            setTextColor(0xFFE2D8CA.toInt()); textSize = 11f
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF303430.toInt()); cornerRadius = dp(12).toFloat()
+            }
             isClickable = true
             contentDescription = "Ir para uma página específica"
             setOnClickListener { showGoToPageDialog() }
         }
         val settings = TextView(this).apply {
-            text = "⚙"; textSize = 22f; setTextColor(Color.WHITE)
+            text = "⚙"; textSize = 19f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF303430.toInt()); cornerRadius = dp(14).toFloat()
+            }
             contentDescription = "Configurações do leitor"
             setOnClickListener { showReaderSettings() }
         }
@@ -137,16 +151,19 @@ class ReaderActivity : Activity() {
         top.addView(pageCounter)
         top.addView(settings, LinearLayout.LayoutParams(dp(42), dp(44)))
         topBar = top
-        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
+            setMargins(dp(12), dp(10), dp(12), 0)
+        })
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(10), dp(22), dp(14))
+            setPadding(dp(18), dp(10), dp(18), dp(12))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xD9101010.toInt())
-                cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f)
+                setColor(0xE61D201E.toInt())
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), 0x263B403B)
             }
-            elevation = dp(8).toFloat()
+            elevation = dp(10).toFloat()
         }
         pageSeekBar = SeekBar(this).apply {
             max = (manga.pageFiles.size - 1).coerceAtLeast(0)
@@ -187,7 +204,9 @@ class ReaderActivity : Activity() {
             LinearLayout.LayoutParams(0, dp(44), 1f))
         bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(44)))
         bottomBar = bottom
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+            setMargins(dp(12), 0, dp(12), dp(12))
+        })
         setContentView(root)
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCurlBounds() }
         applyReaderAppearance()
@@ -516,9 +535,13 @@ class ReaderActivity : Activity() {
 
     private fun control(symbol: String, action: () -> Unit) = TextView(this).apply {
         text = symbol
-        textSize = if (symbol.length > 1) 13f else 30f
+        textSize = if (symbol.length > 1) 12f else 25f
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
+        setTextColor(0xFFF2F0EA.toInt())
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(0xFF303430.toInt())
+            cornerRadius = dp(13).toFloat()
+        }
         if (symbol.length > 1) setTypeface(typeface, android.graphics.Typeface.BOLD)
         setOnClickListener { action() }
     }
