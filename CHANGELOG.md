@@ -1,3 +1,11 @@
+## Em desenvolvimento — Reformulação visual da biblioteca
+
+- Reformulada a tela inicial com identidade visual mais coesa, hierarquia tipográfica e espaçamento mais confortável.
+- Criado um destaque principal para as ações de adicionar publicações e localizar arquivos no dispositivo.
+- Reorganizada a biblioteca com capas maiores, cartões mais leves e informações de progresso mais claras.
+- Atualizada a navegação inferior para levar ao início, à biblioteca e aos ajustes.
+- Preservados o armazenamento offline, a leitura direta dos arquivos, a importação, o progresso e os detalhes de origem.
+
 ## Em desenvolvimento — Virada de página 3D com OpenGL
 
 - Substituído o efeito de compressão/sombra simulado por um renderizador de page curl baseado em OpenGL ES.
