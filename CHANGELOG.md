@@ -1,3 +1,9 @@
+
+## Ajustes de experiência — interface e virada de página
+- Reorganização da página inicial com destaque para retomada de leitura, ações principais e coleção em hierarquia visual diferente.
+- Leitor: refinamento da malha de dobra, redução do sombreado escuro e aumento da duração das animações automáticas para uma virada mais suave.
+- Pré-carregamento de páginas adjacentes ampliado para reduzir solicitações de textura durante a dobra; cache de páginas aumentado de forma controlada.
+
 ## Em desenvolvimento — Acabamento do leitor imersivo
 
 - Transformadas as barras do leitor em painéis flutuantes com margens laterais, superfícies grafite suaves e contornos discretos.
