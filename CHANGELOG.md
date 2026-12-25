@@ -193,3 +193,8 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Removida a opção de toque lateral das configurações para evitar conflito com o gesto de page curl.
 - Refinadas as barras superior e inferior com superfícies escuras translúcidas, cantos arredondados voltados para a página, elevação e controles mais legíveis.
 - Melhorado o truncamento do título para não comprimir o contador e as configurações.
+
+## Em desenvolvimento — Correção de flash durante a virada
+- Removida a imagem de reserva da composição assim que o renderizador OpenGL termina a preparação inicial.
+- Liberada a referência visual da ImageView antiga para impedir que a página anterior apareça por trás da superfície de textura durante a atualização das páginas.
+- Mantido o bitmap inicial apenas como referência para cálculo do tamanho da página.
