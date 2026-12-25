@@ -350,15 +350,17 @@ class MainActivity : Activity() {
                 if (item.contentType == "epub") {
                     setImageResource(R.drawable.ic_velmora)
                     scaleType = ImageView.ScaleType.CENTER
-                } else if (item.pageFiles.isNotEmpty()) {
-                    executor.execute {
-                        val bitmap = runCatching {
-                            MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 600)
-                        }.getOrNull()
-                        runOnUiThread {
-                            if (bitmap != null && thumb.parent != null && !isFinishing && !isDestroyed) {
-                                thumb.setImageBitmap(bitmap)
-                            }
+                }
+            }
+            if (item.contentType != "epub" && item.pageFiles.isNotEmpty()) {
+                val targetThumb = thumb
+                executor.execute {
+                    val bitmap = runCatching {
+                        MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 600)
+                    }.getOrNull()
+                    runOnUiThread {
+                        if (bitmap != null && targetThumb.parent != null && !isFinishing && !isDestroyed) {
+                            targetThumb.setImageBitmap(bitmap)
                         }
                     }
                 }
