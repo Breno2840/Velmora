@@ -1,3 +1,8 @@
+## Virada 3D — correção do gesto ao soltar a folha
+- Incorporado ao app o código Apache-2.0 do motor de virada 3D, com ajuste no tratamento de `ACTION_UP`/`ACTION_CANCEL`.
+- O detector de gestos agora processa a posição final e o possível movimento rápido antes de iniciar a animação de conclusão/retorno, evitando que o evento de soltura sobrescreva o estado da dobra.
+- Mantida a compatibilidade com Android 6.0 (minSdk 23); licença do componente incluída nos assets.
+
 ## Interface da biblioteca — nova composição nativa
 - Removido o cabeçalho promocional e a organização em blocos que faziam a tela inicial parecer uma página web.
 - Reorganizada a tela como biblioteca Android: barra superior compacta, acesso direto para adicionar publicações, retomada de leitura, estante horizontal e navegação inferior.
