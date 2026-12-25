@@ -210,7 +210,7 @@ class CurlPage {
         val newH = getNextHighestPO2(h)
 
         // draw bitmap with larger size
-        val bitmapTex = Bitmap.createBitmap(newW, newH, bitmap.config)
+        val bitmapTex = Bitmap.createBitmap(newW, newH, bitmap.config ?: Bitmap.Config.ARGB_8888)
         val c = Canvas(bitmapTex)
         c.drawBitmap(bitmap, 0.0f, 0.0f, null)
 
