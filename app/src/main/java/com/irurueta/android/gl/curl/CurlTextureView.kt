@@ -521,7 +521,7 @@ class CurlTextureView @JvmOverloads constructor(
         // before starting the settle animation. Starting the settle first lets
         // onFling cancel/overwrite the release state, producing a one-frame
         // texture/mesh flash when a short drag snaps back to the same page.
-        val handled = gestureDetector?.onTouchEvent(event) ?: true
+        val handled = event?.let { gestureDetector?.onTouchEvent(it) } ?: true
         if (event?.action == MotionEvent.ACTION_CANCEL
             || event?.action == MotionEvent.ACTION_UP
         ) {
