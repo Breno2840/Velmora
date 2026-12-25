@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -36,6 +37,7 @@ class ReaderActivity : Activity() {
     private var touchDownY = 0f
     private var lastTapX = 0f
     private var touchMoved = false
+    private var programmaticTurnInProgress = false
     private lateinit var topBar: View
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
@@ -254,7 +256,7 @@ class ReaderActivity : Activity() {
                 }
                 MotionEvent.ACTION_UP -> {
                     lastTapX = event.x
-                    if (!swipeNavigation) {
+                    if (!swipeNavigation && !programmaticTurnInProgress) {
                         if (!touchMoved) handlePageTap(event.x)
                         return@setOnTouchListener true
                     }
@@ -263,7 +265,7 @@ class ReaderActivity : Activity() {
                     if (!swipeNavigation) return@setOnTouchListener true
                 }
             }
-            !swipeNavigation
+            !swipeNavigation && !programmaticTurnInProgress
         }
 
         renderPage()
@@ -394,11 +396,64 @@ class ReaderActivity : Activity() {
     }
 
     private fun nextPage() {
-        navigateToDisplayIndex(curlView.currentIndex + 1)
+        if (curlView.currentIndex < manga.pageFiles.lastIndex) simulateButtonTurn(true)
     }
 
     private fun previousPage() {
-        navigateToDisplayIndex(curlView.currentIndex - 1)
+        if (curlView.currentIndex > 0) simulateButtonTurn(false)
+    }
+
+    // Use the renderer's ordinary drag path for single-page button turns.
+    // setSmoothCurrentIndex() rebuilds every mesh/texture at the end of each
+    // jump, which can expose a blank frame during the swap.
+    private fun simulateButtonTurn(forward: Boolean) {
+        if (programmaticTurnInProgress || curlView.curlState != CurlTextureView.CURL_NONE) return
+        val width = curlView.width.toFloat()
+        val height = curlView.height.toFloat()
+        if (width <= 1f || height <= 1f) return
+
+        programmaticTurnInProgress = true
+        val downTime = SystemClock.uptimeMillis()
+        val y = height * 0.5f
+        val startX = if (forward) width * 0.94f else width * 0.06f
+        val endX = if (forward) width * 0.06f else width * 0.94f
+        dispatchCurlTouch(MotionEvent.ACTION_DOWN, startX, y, downTime)
+        animateButtonTurnStep(downTime, startX, endX, y, 1)
+    }
+
+    private fun animateButtonTurnStep(
+        downTime: Long, startX: Float, endX: Float, y: Float, step: Int
+    ) {
+        val totalSteps = 16
+        curlView.postDelayed({
+            if (isFinishing || isDestroyed) {
+                programmaticTurnInProgress = false
+                return@postDelayed
+            }
+            val t = step.toFloat() / totalSteps
+            val eased = t * t * (3f - 2f * t)
+            val x = startX + (endX - startX) * eased
+            dispatchCurlTouch(MotionEvent.ACTION_MOVE, x, y, downTime)
+            if (step < totalSteps) {
+                animateButtonTurnStep(downTime, startX, endX, y, step + 1)
+            } else {
+                curlView.postDelayed({
+                    dispatchCurlTouch(MotionEvent.ACTION_UP, endX, y, downTime)
+                    programmaticTurnInProgress = false
+                }, 24L)
+            }
+        }, 16L)
+    }
+
+    private fun dispatchCurlTouch(action: Int, x: Float, y: Float, downTime: Long) {
+        val event = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(), action, x, y, 0
+        )
+        try {
+            curlView.dispatchTouchEvent(event)
+        } finally {
+            event.recycle()
+        }
     }
 
     private fun turnToPage(target: Int) {
