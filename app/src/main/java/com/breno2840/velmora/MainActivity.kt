@@ -95,18 +95,21 @@ class MainActivity : Activity() {
             letterSpacing = 0.12f
             setPadding(dp(11), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val add = TextView(this).apply {
+        importButton = MaterialButton(this).apply {
             text = "+"
-            textSize = 27f
-            gravity = Gravity.CENTER
+            textSize = 25f
+            isAllCaps = false
             setTextColor(screenBackground)
-            background = rounded(primary, dp(14))
+            backgroundTintList = android.content.res.ColorStateList.valueOf(primary)
+            cornerRadius = dp(14)
             contentDescription = "Adicionar publicação"
-            isClickable = true
-            isFocusable = true
+            minWidth = 0
+            insetTop = 0
+            insetBottom = 0
+            setPadding(0, 0, 0, 0)
             setOnClickListener { openImporter() }
         }
-        toolbar.addView(add, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
+        toolbar.addView(importButton, LinearLayout.LayoutParams(dp(42), dp(42)).apply {
             rightMargin = dp(9)
         })
         val settings = TextView(this).apply {
