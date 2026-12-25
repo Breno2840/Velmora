@@ -252,6 +252,11 @@ class ReaderActivity : Activity() {
         pageProvider.preloadAround(initialDisplayIndex) {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
+                    // The ImageView is only a startup fallback. Leaving it visible
+                    // beneath the TextureView lets its stale bitmap flash through
+                    // while OpenGL replaces page textures after every turn.
+                    image.setImageDrawable(null)
+                    image.visibility = View.GONE
                     curlView.pageProvider = pageProvider
                     curlView.setCurrentIndex(pageProvider.displayIndexForSource(page))
                 }
