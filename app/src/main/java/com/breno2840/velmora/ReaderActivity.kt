@@ -89,13 +89,13 @@ class ReaderActivity : Activity() {
         // OpenGL ES page mesh: the library owns the finger-tracking curl,
         // front/back textures, paper curvature and dynamic shadows.
         curlView = CurlTextureView(this).apply {
-            maxCurlSplitsInMesh = 40
+            maxCurlSplitsInMesh = 64
             drawShadowInMesh = true
-            shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.46f)
+            shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.34f)
             shadowOuterColorInMesh = floatArrayOf(0f, 0f, 0f, 0f)
-            colorFactorOffsetInMesh = 0.45f
-            animationDurationTime = 520
-            pageJumpDurationTime = 520L
+            colorFactorOffsetInMesh = 0.24f
+            animationDurationTime = 920
+            pageJumpDurationTime = 920L
             allowLastPageCurl = false
             setBackgroundColor(Color.TRANSPARENT)
         }
