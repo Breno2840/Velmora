@@ -1,3 +1,8 @@
+## Interface da biblioteca — nova composição nativa
+- Removido o cabeçalho promocional e a organização em blocos que faziam a tela inicial parecer uma página web.
+- Reorganizada a tela como biblioteca Android: barra superior compacta, acesso direto para adicionar publicações, retomada de leitura, estante horizontal e navegação inferior.
+- Simplificados os cartões e removidos textos decorativos repetitivos, mantendo capas, progresso, importação, busca no aparelho e detalhes da origem dos arquivos.
+
 
 ## Ajustes de experiência — interface e virada de página
 - Reorganização da página inicial com destaque para retomada de leitura, ações principais e coleção em hierarquia visual diferente.
