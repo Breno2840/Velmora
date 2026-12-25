@@ -525,7 +525,7 @@ class CurlTextureView @JvmOverloads constructor(
         if (event?.action == MotionEvent.ACTION_CANCEL
             || event?.action == MotionEvent.ACTION_UP
         ) {
-            handleTouchUp(event)
+            event?.let { handleTouchUp(it) }
         }
         return handled
     }
@@ -1007,14 +1007,14 @@ class CurlTextureView @JvmOverloads constructor(
 
                     private var scrolling: Boolean = false
 
-                    override fun onSingleTapUp(e: MotionEvent?): Boolean {
+                    override fun onSingleTapUp(e: MotionEvent): Boolean {
                         return pageClickListener?.onPageClick(this@CurlTextureView, currentIndex)
                             ?: false
                     }
 
                     override fun onScroll(
                         e1: MotionEvent?,
-                        e2: MotionEvent?,
+                        e2: MotionEvent,
                         distanceX: Float,
                         distanceY: Float
                     ): Boolean {
@@ -1023,7 +1023,7 @@ class CurlTextureView @JvmOverloads constructor(
 
                     override fun onFling(
                         e1: MotionEvent?,
-                        e2: MotionEvent?,
+                        e2: MotionEvent,
                         velocityX: Float,
                         velocityY: Float
                     ): Boolean {
@@ -1031,7 +1031,7 @@ class CurlTextureView @JvmOverloads constructor(
                         return handleScroll(e1, e2)
                     }
 
-                    override fun onDown(e: MotionEvent?): Boolean {
+                    override fun onDown(e: MotionEvent): Boolean {
                         // first touch event (reset scroll flag)
                         scrolling = false
                         return true
@@ -1159,20 +1159,20 @@ class CurlTextureView @JvmOverloads constructor(
         curlAnimator.interpolator = AccelerateInterpolator()
 
         curlAnimator.addListener(object : Animator.AnimatorListener {
-            override fun onAnimationEnd(animation: Animator?) {
+            override fun onAnimationEnd(animation: Animator) {
                 // ensure last position is set so that curl is properly finished
                 updateLastCurlPos(endX, y, 0.0f, newIndex)
             }
 
-            override fun onAnimationRepeat(animation: Animator?) {
+            override fun onAnimationRepeat(animation: Animator) {
                 // not used
             }
 
-            override fun onAnimationCancel(animation: Animator?) {
+            override fun onAnimationCancel(animation: Animator) {
                 // not used
             }
 
-            override fun onAnimationStart(animation: Animator?) {
+            override fun onAnimationStart(animation: Animator) {
                 // not used
             }
         })
