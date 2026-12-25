@@ -29,7 +29,7 @@ class VelmoraPageProvider(
 
     private val appContext = context.applicationContext
     @Volatile private var rtl = rtlInitially
-    private val cache = object : LruCache<Int, Bitmap>(20 * 1024 * 1024) {
+    private val cache = object : LruCache<Int, Bitmap>(40 * 1024 * 1024) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
     }
     private val loader = Executors.newSingleThreadExecutor()
@@ -53,8 +53,9 @@ class VelmoraPageProvider(
         loader.execute {
             // Prioritize the visible page and the page most likely to be
             // turned next; distant pages can be decoded on demand later.
-            listOf(displayIndex - 1, displayIndex, displayIndex + 1)
+            listOf(displayIndex, displayIndex + 1, displayIndex - 1, displayIndex + 2, displayIndex - 2)
                 .filter { it in 0 until pageCount }
+                .distinct()
                 .forEach { index -> sourceBitmap(sourceIndexForDisplay(index)) }
             onComplete?.invoke()
         }
@@ -101,7 +102,7 @@ class VelmoraPageProvider(
         val pageHeight = height.coerceAtLeast(1)
         val output = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.RGB_565)
         val canvas = Canvas(output)
-        canvas.drawColor(Color.BLACK)
+        canvas.drawColor(0xFFF4F1EB.toInt())
 
         val source = sourceBitmap(sourceIndexForDisplay(displayIndex)) ?: return output
         val destination = if (originalSize()) {
