@@ -68,7 +68,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var homeScroll: ScrollView
-    private lateinit var collectionAnchor: View
+    private lateinit var collectionAnchor: LinearLayout
 
     private fun buildHome(): View {
         val root = LinearLayout(this).apply {
