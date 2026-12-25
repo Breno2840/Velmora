@@ -46,6 +46,5 @@ dependencies {
     implementation("androidx.core:core:1.15.0")
     implementation("com.google.android.material:material:1.13.0")
     implementation("com.github.junrar:junrar:8.1.2")
-    implementation("com.irurueta:irurueta-android-gl-curl:1.0.1")
     implementation("com.irurueta:irurueta-android-glutils:1.0.9")
 }
