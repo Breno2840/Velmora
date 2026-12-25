@@ -67,7 +67,6 @@ class ReaderActivity : Activity() {
 
         rtl = preferences.getBoolean(KEY_RTL, false)
         tapNavigation = false
-        preferences.edit().putBoolean(KEY_TAP, false).apply()
         swipeNavigation = preferences.getBoolean(KEY_SWIPE, true)
         showPageIndicator = preferences.getBoolean(KEY_COUNTER, true)
         keepScreenOn = preferences.getBoolean(KEY_KEEP_SCREEN_ON, false)
@@ -105,8 +104,12 @@ class ReaderActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(14), dp(12))
-            setBackgroundColor(0x99000000.toInt())
+            setPadding(dp(16), dp(8), dp(14), dp(8))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xD9101010.toInt())
+                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat())
+            }
+            elevation = dp(8).toFloat()
         }
         val back = TextView(this).apply {
             text = "‹"; textSize = 32f; setTextColor(Color.WHITE)
@@ -114,7 +117,7 @@ class ReaderActivity : Activity() {
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
-            text = manga.title; textSize = 14f; setTextColor(Color.WHITE); maxLines = 1
+            text = manga.title; textSize = 15f; setTextColor(Color.WHITE); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
         pageCounter = TextView(this).apply {
             setTextColor(Color.WHITE); textSize = 12f
@@ -138,14 +141,18 @@ class ReaderActivity : Activity() {
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(12))
-            setBackgroundColor(0x99000000.toInt())
+            setPadding(dp(22), dp(10), dp(22), dp(14))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xD9101010.toInt())
+                cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f)
+            }
+            elevation = dp(8).toFloat()
         }
         pageSeekBar = SeekBar(this).apply {
             max = (manga.pageFiles.size - 1).coerceAtLeast(0)
             progress = 0
-            progressTintList = android.content.res.ColorStateList.valueOf(0xFFBFA58C.toInt())
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFD8BFA5.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFF7F3EE.toInt())
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (fromUser) {
