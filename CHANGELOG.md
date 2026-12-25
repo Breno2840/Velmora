@@ -186,3 +186,10 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 ## Em desenvolvimento — Ajuste automático de página
 - A preferência de escala foi atualizada para que instalações existentes iniciem em Ajustar à tela, evitando páginas exibidas no tamanho nativo reduzido.
 - A opção Tamanho original continua disponível nas configurações do leitor.
+
+## Em desenvolvimento — Navegação e interface de leitura
+- Removida a virada de página por toque nas laterais; toques simples apenas mostram ou ocultam os controles.
+- A virada de página fica reservada ao arraste da folha e aos comandos explícitos anterior/próxima.
+- Removida a opção de toque lateral das configurações para evitar conflito com o gesto de page curl.
+- Refinadas as barras superior e inferior com superfícies escuras translúcidas, cantos arredondados voltados para a página, elevação e controles mais legíveis.
+- Melhorado o truncamento do título para não comprimir o contador e as configurações.
