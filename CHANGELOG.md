@@ -1,3 +1,9 @@
+## Em desenvolvimento — Acabamento do leitor imersivo
+
+- Transformadas as barras do leitor em painéis flutuantes com margens laterais, superfícies grafite suaves e contornos discretos.
+- Reorganizados visualmente voltar, título, contador e configurações, com áreas de toque mais claras.
+- Refinados os controles inferiores para combinar com a nova identidade visual da biblioteca, mantendo a página como foco.
+
 ## Em desenvolvimento — Reformulação visual da biblioteca
 
 - Reformulada a tela inicial com identidade visual mais coesa, hierarquia tipográfica e espaçamento mais confortável.
