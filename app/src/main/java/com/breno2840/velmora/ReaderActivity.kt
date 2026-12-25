@@ -66,7 +66,8 @@ class ReaderActivity : Activity() {
         if (manga.pageFiles.isEmpty()) { finish(); return }
 
         rtl = preferences.getBoolean(KEY_RTL, false)
-        tapNavigation = preferences.getBoolean(KEY_TAP, true)
+        tapNavigation = false
+        preferences.edit().putBoolean(KEY_TAP, false).apply()
         swipeNavigation = preferences.getBoolean(KEY_SWIPE, true)
         showPageIndicator = preferences.getBoolean(KEY_COUNTER, true)
         keepScreenOn = preferences.getBoolean(KEY_KEEP_SCREEN_ON, false)
@@ -322,18 +323,10 @@ class ReaderActivity : Activity() {
     }
 
     private fun handlePageTap(x: Float) {
-        if (tapNavigation) {
-            when {
-                x < curlView.width * 0.32f -> if (rtl) nextPage() else previousPage()
-                x > curlView.width * 0.68f -> if (rtl) previousPage() else nextPage()
-                else -> toggleBars()
-            }
-        } else {
-            toggleBars()
-        }
+        toggleBars()
     }
 
-    private fun showGoToPageDialog() {
+        private fun showGoToPageDialog() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
@@ -420,11 +413,10 @@ class ReaderActivity : Activity() {
         content.addView(fit)
 
         content.addView(sectionTitle("CONTROLES"))
-        val tapSwitch = settingSwitch("Toque nas laterais para navegar", tapNavigation)
         val swipeSwitch = settingSwitch("Deslizar para avançar ou voltar", swipeNavigation)
         val counterSwitch = settingSwitch("Mostrar número da página", showPageIndicator)
         val screenSwitch = settingSwitch("Manter a tela ligada durante a leitura", keepScreenOn)
-        content.addView(tapSwitch); content.addView(swipeSwitch)
+        content.addView(swipeSwitch)
         content.addView(counterSwitch); content.addView(screenSwitch)
 
         val dialog = AlertDialog.Builder(this)
@@ -461,11 +453,7 @@ class ReaderActivity : Activity() {
             applyReaderAppearance()
             if (curlView.pageProvider != null) curlView.setCurrentIndex(curlView.currentIndex)
         }
-        tapSwitch.setOnCheckedChangeListener { _, checked ->
-            tapNavigation = checked
-            preferences.edit().putBoolean(KEY_TAP, checked).apply()
-        }
-        swipeSwitch.setOnCheckedChangeListener { _, checked ->
+                swipeSwitch.setOnCheckedChangeListener { _, checked ->
             swipeNavigation = checked
             preferences.edit().putBoolean(KEY_SWIPE, checked).apply()
         }
