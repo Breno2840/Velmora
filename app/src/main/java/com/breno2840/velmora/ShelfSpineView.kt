@@ -14,7 +14,7 @@ class ShelfSpineView(context: Context, private val bookTitle: String, index: Int
         Color.rgb(54,57,77), Color.rgb(106,83,68), Color.rgb(67,69,57),
         Color.rgb(76,48,67), Color.rgb(73,62,51)
     )
-    private val base = palette[Math.floorMod(bookTitle.hashCode() + index, palette.size)]
+    private val base = palette[((bookTitle.hashCode() + index) % palette.size + palette.size) % palette.size]
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun onDraw(canvas: Canvas) {
