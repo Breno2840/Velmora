@@ -23,9 +23,9 @@ class AboutActivity : Activity() {
     private val muted=Color.rgb(167,162,156)
     private data class LicenseEntry(val name:String,val version:String,val license:String,val asset:String,val detail:String)
     private val entries=listOf(
-        LicenseEntry("Material Components for Android","1.13.0","Apache License 2.0","licenses/apache-2.0.txt","Componentes visuais e elementos de interface."),
-        LicenseEntry("AndroidX Core","1.15.0","Apache License 2.0","licenses/apache-2.0.txt","Compatibilidade e integração com recursos Android."),
-        LicenseEntry("Irurueta Android GL Utils","1.0.9","Apache License 2.0","licenses/apache-2.0.txt","Utilitários OpenGL usados pelo leitor."),
+        LicenseEntry("Material Components for Android","1.13.0","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Componentes visuais e elementos de interface."),
+        LicenseEntry("AndroidX Core","1.15.0","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Compatibilidade e integração com recursos Android."),
+        LicenseEntry("Irurueta Android GL Utils","1.0.9","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Utilitários OpenGL usados pelo leitor."),
         LicenseEntry("Irurueta Android GL Curl","código incorporado","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Motor de dobra de página incorporado e ajustado para o Velmora."),
         LicenseEntry("Junrar","8.1.2","UnRAR License","licenses/unrar-license.txt","Leitura e extração de arquivos RAR."),
         LicenseEntry("SLF4J API","2.0.17","MIT License","licenses/mit-slf4j.txt","Dependência de logging utilizada pelo Junrar.")
