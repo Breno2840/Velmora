@@ -106,10 +106,10 @@ class ReaderActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xD9161918.toInt())
-                cornerRadius = dp(17).toFloat()
+                setColor(0xC9161918.toInt())
+                cornerRadius = dp(15).toFloat()
                 setStroke(dp(1), 0x263B403B)
             }
             elevation = dp(10).toFloat()
@@ -117,9 +117,6 @@ class ReaderActivity : Activity() {
         val back = TextView(this).apply {
             text = "‹"; textSize = 30f; setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF303430.toInt()); cornerRadius = dp(14).toFloat()
-            }
             contentDescription = "Voltar à biblioteca"
             setOnClickListener { finish() }
         }
@@ -131,9 +128,9 @@ class ReaderActivity : Activity() {
         }
         pageCounter = TextView(this).apply {
             setTextColor(0xFFE2D8CA.toInt()); textSize = 11f
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(9), dp(6), dp(9), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF303430.toInt()); cornerRadius = dp(12).toFloat()
+                setColor(0x80303430.toInt()); cornerRadius = dp(10).toFloat()
             }
             isClickable = true
             contentDescription = "Ir para uma página específica"
@@ -148,7 +145,7 @@ class ReaderActivity : Activity() {
             contentDescription = "Configurações do leitor"
             setOnClickListener { showReaderSettings() }
         }
-        top.addView(back, LinearLayout.LayoutParams(dp(42), dp(44)))
+        top.addView(back, LinearLayout.LayoutParams(dp(36), dp(38)))
         top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(pageCounter)
         top.addView(settings, LinearLayout.LayoutParams(dp(42), dp(44)))
@@ -159,10 +156,10 @@ class ReaderActivity : Activity() {
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(5), dp(16), dp(7))
+            setPadding(dp(12), dp(3), dp(12), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xD9161918.toInt())
-                cornerRadius = dp(18).toFloat()
+                setColor(0xC9161918.toInt())
+                cornerRadius = dp(14).toFloat()
                 setStroke(dp(1), 0x263B403B)
             }
             elevation = dp(8).toFloat()
@@ -191,23 +188,21 @@ class ReaderActivity : Activity() {
                 }
             })
         }
-        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(28)))
+        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(22)))
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        actions.addView(control("‹") { previousPage() },
-            LinearLayout.LayoutParams(dp(58), dp(38)).apply { rightMargin = dp(18) })
+        actions.addView(control("‹") { previousPage() }, LinearLayout.LayoutParams(dp(42), dp(32)))
         actions.addView(TextView(this).apply {
-            text = "NAVEGAÇÃO"
-            textSize = 9f
-            letterSpacing = 0.16f
+            text = "TOQUE PARA OCULTAR"
+            textSize = 8f
+            letterSpacing = 0.1f
             gravity = Gravity.CENTER
             setTextColor(0xFF9B9B94.toInt())
-        }, LinearLayout.LayoutParams(0, dp(38), 1f))
-        actions.addView(control("›") { nextPage() },
-            LinearLayout.LayoutParams(dp(58), dp(38)).apply { leftMargin = dp(18) })
-        bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(38)))
+        }, LinearLayout.LayoutParams(0, dp(32), 1f))
+        actions.addView(control("›") { nextPage() }, LinearLayout.LayoutParams(dp(42), dp(32)))
+        bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(32)))
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
             setMargins(dp(12), 0, dp(12), dp(12))
