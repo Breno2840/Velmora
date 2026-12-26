@@ -258,3 +258,13 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Reduzido o peso visual dos controles inferiores do leitor: navegação anterior/próxima em botões compactos e barra de posição mais discreta.
 - Preservados os arquivos originais, a indexação local, os formatos e o progresso de leitura.
 - Esta etapa é uma primeira entrega visual; a validação final depende da inspeção no aparelho e de ajustes após o teste.
+
+
+## 0.1.0-beta51 — Reconstrução da biblioteca
+
+- Substituída a composição anterior da tela inicial por uma biblioteca em grade de duas colunas, com cartões individuais e capas maiores.
+- Criado um bloco de retomada de leitura independente, com capa, título e posição.
+- Refeito o estado vazio com ação direta para adicionar a primeira publicação.
+- Reorganizados cabeçalho, identidade do aplicativo e navegação inferior.
+- Preservado o modo de lombadas em uma lista vertical própria.
+- Mantidos os formatos, importação, leitura offline, progresso e arquivos originais.
