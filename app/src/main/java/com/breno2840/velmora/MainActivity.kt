@@ -121,7 +121,7 @@ class MainActivity : Activity() {
             contentDescription = "Mais opções"
             isClickable = true
             isFocusable = true
-            setOnClickListener { showAppSettings() }
+            setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         }
         toolbar.addView(settings, LinearLayout.LayoutParams(dp(42), dp(42)))
         root.addView(toolbar)
@@ -135,11 +135,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(26))
         }
-        content.addView(label("Sua biblioteca", 27, textColor, true).apply {
-            letterSpacing = -0.025f
+        content.addView(label("Biblioteca", 29, textColor, true).apply {
+            letterSpacing = -0.035f
         })
-        content.addView(label("Tudo o que você lê, em um só lugar.", 13, muted, false).apply {
-            setPadding(0, dp(4), 0, dp(22))
+        content.addView(label("SEU ACERVO PESSOAL", 10, primary, true).apply {
+            letterSpacing = 0.16f
+            setPadding(1, dp(7), 0, dp(20))
         })
 
         featuredContainer = LinearLayout(this).apply {
@@ -248,7 +249,8 @@ class MainActivity : Activity() {
             return
         }
 
-        val featured = items.firstOrNull { it.hasProgress } ?: items.first()
+        val featured = items.firstOrNull { it.hasProgress }
+        if (featured != null) {
         val resume = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -297,6 +299,7 @@ class MainActivity : Activity() {
             }
         }
 
+        }
         library.addView(label("${items.size} PUBLICAÇÕES", 9, muted, true).apply {
             letterSpacing = 0.12f
             setPadding(0, 0, 0, dp(12))
@@ -379,42 +382,6 @@ class MainActivity : Activity() {
             }
             library.addView(shelf, LinearLayout.LayoutParams(-1, dp(10)))
         }
-    }
-
-    private fun showAppSettings() {
-        val enabled = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("book_open_animation", true)
-        AlertDialog.Builder(this)
-            .setTitle("Configurações do Velmora")
-            .setItems(arrayOf(
-                "Aparência da biblioteca",
-                "Animação ao abrir: ${if (enabled) "ativada" else "desativada"}",
-                "Verificar atualizações",
-                "Sobre o Velmora"
-            )) { _, which ->
-                when (which) {
-                    0 -> showLibraryStyleSettings()
-                    1 -> {
-                        getSharedPreferences("velmora_ui", MODE_PRIVATE).edit().putBoolean("book_open_animation", !enabled).apply()
-                        Toast.makeText(this, if (!enabled) "Animação ativada." else "Animação desativada.", Toast.LENGTH_SHORT).show()
-                    }
-                    2 -> checkForUpdates(silent = false)
-                    3 -> startActivity(Intent(this, AboutActivity::class.java))
-                }
-            }.show()
-    }
-
-    private fun showLibraryStyleSettings() {
-        val prefs = getSharedPreferences("velmora_ui", MODE_PRIVATE)
-        val selected = if (prefs.getString("library_style", "covers") == "spines") 0 else 1
-        AlertDialog.Builder(this)
-            .setTitle("Estilo da estante")
-            .setSingleChoiceItems(arrayOf("Livros pela lombada", "Capas de frente"), selected) { dialog, which ->
-                prefs.edit().putString("library_style", if (which == 0) "spines" else "covers").apply()
-                dialog.dismiss()
-                refreshLibrary()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
     }
 
     private fun animateBookOpen(view: View, item: MangaItem) {
