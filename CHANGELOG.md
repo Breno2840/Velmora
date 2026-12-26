@@ -1,3 +1,8 @@
+## 0.1.0-beta47 — Redesign da biblioteca e configurações
+- Substituído o menu de configurações em popup por uma tela própria, com opções visuais claras e preferências persistentes.
+- Reorganizada a página inicial com hierarquia editorial e retomada de leitura somente quando existe progresso.
+- Mantidos os dois modos de estante e a tela Sobre com créditos e licenças.
+
 ## 0.1.0-beta46 — Estantes personalizáveis e tela Sobre
 - Adicionadas duas apresentações da biblioteca: livros pela lombada e capas de frente, selecionáveis nas configurações.
 - Criada uma estante com lombadas desenhadas nativamente, volumes, sombreamento e prateleira; o modo de capas mantém as capas reais das publicações.
