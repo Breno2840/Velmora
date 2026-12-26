@@ -301,6 +301,7 @@ class MainActivity : Activity() {
             letterSpacing = 0.12f
             setPadding(0, 0, 0, dp(12))
         })
+        val style = getSharedPreferences("velmora_ui", MODE_PRIVATE).getString("library_style", "covers")
         val horizontal = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -308,80 +309,137 @@ class MainActivity : Activity() {
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, dp(18), dp(5))
+            gravity = Gravity.BOTTOM
+            setPadding(if (style == "spines") dp(5) else 0, dp(5), dp(18), dp(5))
         }
-        items.forEach { item ->
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { openReader(item) }
-                setOnLongClickListener {
-                    val message = if (item.sourcePath.isNotBlank()) {
-                        val source = File(item.sourcePath)
-                        "Nome: ${source.name}\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: ${item.pageFiles.size}\n\nCaminho completo:\n${item.sourcePath}"
-                    } else "Este título foi importado para o armazenamento privado do Velmora."
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle(if (item.sourcePath.isNotBlank()) "Localização do arquivo" else "Arquivo importado")
-                        .setMessage(message)
-                        .setPositiveButton("Fechar", null)
-                        .show()
-                    true
+        items.forEachIndexed { index, item ->
+            if (style == "spines") {
+                val spine = ShelfSpineView(this, item.title, index).apply {
+                    contentDescription = "Abrir ${item.title}"
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { animateBookOpen(this, item) }
+                    setOnLongClickListener { showItemDetails(item); true }
                 }
-            }
-            val thumb = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(Color.rgb(48, 45, 41), dp(10))
-                clipToOutline = true
-                contentDescription = "Capa de ${item.title}"
-                if (item.contentType == "epub") {
-                    setImageResource(R.drawable.ic_velmora)
-                    scaleType = ImageView.ScaleType.CENTER
+                row.addView(spine, LinearLayout.LayoutParams(dp(58 + (index % 3) * 5), dp(184 + (index % 4) * 7)).apply {
+                    rightMargin = dp(5)
+                })
+            } else {
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { animateBookOpen(this, item) }
+                    setOnLongClickListener { showItemDetails(item); true }
                 }
-            }
-            tile.addView(thumb, LinearLayout.LayoutParams(dp(142), dp(194)))
-            if (item.contentType != "epub" && item.pageFiles.isNotEmpty()) {
-                executor.execute {
-                    val bitmap = runCatching { MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 550) }.getOrNull()
-                    runOnUiThread {
-                        if (bitmap != null && thumb.parent != null && !isFinishing && !isDestroyed) thumb.setImageBitmap(bitmap)
+                val thumb = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(Color.rgb(48, 45, 41), dp(10))
+                    clipToOutline = true
+                    contentDescription = "Capa de ${item.title}"
+                    if (item.contentType == "epub") {
+                        setImageResource(R.drawable.ic_velmora)
+                        scaleType = ImageView.ScaleType.CENTER
                     }
                 }
+                tile.addView(thumb, LinearLayout.LayoutParams(dp(142), dp(194)))
+                if (item.contentType != "epub" && item.pageFiles.isNotEmpty()) {
+                    executor.execute {
+                        val bitmap = runCatching { MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 550) }.getOrNull()
+                        runOnUiThread {
+                            if (bitmap != null && thumb.parent != null && !isFinishing && !isDestroyed) thumb.setImageBitmap(bitmap)
+                        }
+                    }
+                }
+                tile.addView(label(item.title, 13, textColor, true).apply {
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(9), 0, 0)
+                }, LinearLayout.LayoutParams(dp(142), dp(43)))
+                val rtl = getSharedPreferences("velmora_reader_${item.id}", MODE_PRIVATE).getBoolean("direction_rtl", false)
+                val current = if (rtl) item.pageFiles.size - item.lastPage else item.lastPage + 1
+                val status = when {
+                    item.contentType == "epub" && item.hasProgress -> "Cap. ${item.lastPage + 1}"
+                    item.contentType == "epub" -> "EPUB"
+                    item.hasProgress -> "Página $current"
+                    else -> "${item.pageFiles.size} páginas"
+                }
+                tile.addView(label(status, 10, muted, false).apply { setPadding(0, dp(4), 0, 0) })
+                row.addView(tile, LinearLayout.LayoutParams(dp(142), -2).apply { rightMargin = dp(16) })
             }
-            tile.addView(label(item.title, 13, textColor, true).apply {
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, dp(9), 0, 0)
-            }, LinearLayout.LayoutParams(dp(142), dp(43)))
-            val rtl = getSharedPreferences("velmora_reader_${item.id}", MODE_PRIVATE)
-                .getBoolean("direction_rtl", false)
-            val current = if (rtl) item.pageFiles.size - item.lastPage else item.lastPage + 1
-            val status = when {
-                item.contentType == "epub" && item.hasProgress -> "Cap. ${item.lastPage + 1}"
-                item.contentType == "epub" -> "EPUB"
-                item.hasProgress -> "Página $current"
-                else -> "${item.pageFiles.size} páginas"
-            }
-            tile.addView(label(status, 10, muted, false).apply { setPadding(0, dp(4), 0, 0) })
-            row.addView(tile, LinearLayout.LayoutParams(dp(142), -2).apply {
-                rightMargin = dp(16)
-            })
         }
         horizontal.addView(row)
         library.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
+        if (style == "spines") {
+            val shelf = View(this).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.rgb(111,79,56), Color.rgb(58,42,32), Color.rgb(32,26,23)))
+                    .apply { cornerRadius = dp(3).toFloat() }
+                elevation = dp(3).toFloat()
+            }
+            library.addView(shelf, LinearLayout.LayoutParams(-1, dp(10)))
+        }
     }
 
     private fun showAppSettings() {
+        val enabled = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("book_open_animation", true)
         AlertDialog.Builder(this)
-            .setTitle("Velmora")
-            .setItems(arrayOf("Verificar atualizações", "Sobre o aplicativo")) { _, which ->
-                if (which == 0) checkForUpdates(silent = false)
-                else AlertDialog.Builder(this)
-                    .setTitle("Velmora")
-                    .setMessage("Biblioteca e leitor digital offline.\n\nVersão ${BuildConfig.VERSION_NAME}")
-                    .setPositiveButton("Fechar", null)
-                    .show()
+            .setTitle("Configurações do Velmora")
+            .setItems(arrayOf(
+                "Aparência da biblioteca",
+                "Animação ao abrir: ${if (enabled) "ativada" else "desativada"}",
+                "Verificar atualizações",
+                "Sobre o Velmora"
+            )) { _, which ->
+                when (which) {
+                    0 -> showLibraryStyleSettings()
+                    1 -> {
+                        getSharedPreferences("velmora_ui", MODE_PRIVATE).edit().putBoolean("book_open_animation", !enabled).apply()
+                        Toast.makeText(this, if (!enabled) "Animação ativada." else "Animação desativada.", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> checkForUpdates(silent = false)
+                    3 -> startActivity(Intent(this, AboutActivity::class.java))
+                }
+            }.show()
+    }
+
+    private fun showLibraryStyleSettings() {
+        val prefs = getSharedPreferences("velmora_ui", MODE_PRIVATE)
+        val selected = if (prefs.getString("library_style", "covers") == "spines") 0 else 1
+        AlertDialog.Builder(this)
+            .setTitle("Estilo da estante")
+            .setSingleChoiceItems(arrayOf("Livros pela lombada", "Capas de frente"), selected) { dialog, which ->
+                prefs.edit().putString("library_style", if (which == 0) "spines" else "covers").apply()
+                dialog.dismiss()
+                refreshLibrary()
             }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun animateBookOpen(view: View, item: MangaItem) {
+        val enabled = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("book_open_animation", true)
+        if (!enabled) { openReader(item); return }
+        view.animate().cancel()
+        view.cameraDistance = 12000f * resources.displayMetrics.density
+        view.animate().scaleX(1.06f).scaleY(1.04f).translationY(-dp(7).toFloat())
+            .setDuration(100).withEndAction {
+                view.animate().rotationY(-62f).alpha(0.72f).setDuration(170).withEndAction {
+                    openReader(item)
+                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                }.start()
+            }.start()
+    }
+
+    private fun showItemDetails(item: MangaItem) {
+        val message = if (item.sourcePath.isNotBlank()) {
+            val source = File(item.sourcePath)
+            "Nome: ${source.name}\\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\\nPáginas encontradas: ${item.pageFiles.size}\\n\\nCaminho completo:\\n${item.sourcePath}"
+        } else "Este título foi importado para o armazenamento privado do Velmora."
+        AlertDialog.Builder(this)
+            .setTitle(if (item.sourcePath.isNotBlank()) "Localização do arquivo" else "Arquivo importado")
+            .setMessage(message)
+            .setPositiveButton("Fechar", null)
             .show()
     }
 
