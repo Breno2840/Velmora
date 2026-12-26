@@ -248,3 +248,13 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Reorganizados os comandos do leitor com ícones distintos para primeira página, anterior, próxima e última página.
 - Reestruturadas as configurações de leitura em grupos visuais separados, com opções de direção, ajuste da página e comportamento.
 - Melhorado o contraste e o acabamento do painel de configurações do leitor.
+
+
+## 0.1.0-beta50 — Nova direção visual da biblioteca e do leitor
+
+- Iniciada uma reformulação real da composição da biblioteca: apresentação editorial, hierarquia de texto mais clara e menos elementos decorativos artificiais.
+- Removida a moldura de madeira simulada que competia com as capas; a coleção passa a ter mais respiro e alinhamento consistente.
+- Padronizadas as capas frontais, removidas inclinações aleatórias e refinados tamanhos, recortes e espaçamentos.
+- Reduzido o peso visual dos controles inferiores do leitor: navegação anterior/próxima em botões compactos e barra de posição mais discreta.
+- Preservados os arquivos originais, a indexação local, os formatos e o progresso de leitura.
+- Esta etapa é uma primeira entrega visual; a validação final depende da inspeção no aparelho e de ajustes após o teste.
