@@ -1,3 +1,10 @@
+## 0.1.0-beta45 — Estantes personalizáveis e tela Sobre
+- Adicionadas duas apresentações da biblioteca: livros pela lombada e capas de frente, selecionáveis nas configurações.
+- Criada uma estante com lombadas desenhadas nativamente, volumes, sombreamento e prateleira; o modo de capas mantém as capas reais das publicações.
+- Adicionada animação de destaque e abertura ao tocar em um livro, com opção para ativar ou desativar.
+- Criada a tela Sobre com versão, créditos, bibliotecas de terceiros e visualização local dos textos completos das licenças Apache 2.0, UnRAR e MIT.
+- Mantida a leitura offline e o acesso aos arquivos em suas localizações originais.
+
 ## Virada 3D — correção do gesto ao soltar a folha
 - Incorporado ao app o código Apache-2.0 do motor de virada 3D, com ajuste no tratamento de `ACTION_UP`/`ACTION_CANCEL`.
 - O detector de gestos agora processa a posição final e o possível movimento rápido antes de iniciar a animação de conclusão/retorno, evitando que o evento de soltura sobrescreva o estado da dobra.
