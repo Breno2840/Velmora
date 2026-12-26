@@ -370,7 +370,7 @@ class MainActivity : Activity() {
         }
         horizontal.addView(row)
         library.addView(horizontal, LinearLayout.LayoutParams(-1, -2))
-        if (style == "spines") {
+        run {
             val shelf = View(this).apply {
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(Color.rgb(111,79,56), Color.rgb(58,42,32), Color.rgb(32,26,23)))
