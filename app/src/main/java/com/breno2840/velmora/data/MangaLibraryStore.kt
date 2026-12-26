@@ -15,7 +15,18 @@ import java.util.UUID
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipFile
 
-data class MangaItem(val id: String, val title: String, val pageFiles: List<String>, val lastPage: Int = 0, val contentHash: String = "", val hasProgress: Boolean = false, val contentType: String = "images", val contentPath: String = "", val sourcePath: String = "")
+data class MangaItem(
+    val id: String,
+    val title: String,
+    val pageFiles: List<String>,
+    val lastPage: Int = 0,
+    val contentHash: String = "",
+    val hasProgress: Boolean = false,
+    val contentType: String = "images",
+    val contentPath: String = "",
+    val sourcePath: String = "",
+    val contentCount: Int = 0
+)
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
 
@@ -38,8 +49,20 @@ object MangaLibraryStore {
             (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val pages = item.optJSONArray("pages") ?: JSONArray()
-                MangaItem(item.optString("id"), item.optString("title", "Mangá"),
-                    (0 until pages.length()).map { pages.getString(it) }, item.optInt("lastPage", 0), item.optString("contentHash", ""), item.optBoolean("hasProgress", false), item.optString("contentType", "images"), item.optString("contentPath", ""), item.optString("sourcePath", ""))
+                val contentType = item.optString("contentType", "images")
+                val pagePaths = (0 until pages.length()).map { pages.getString(it) }
+                MangaItem(
+                    id = item.optString("id"),
+                    title = item.optString("title", "Mangá"),
+                    pageFiles = pagePaths,
+                    lastPage = item.optInt("lastPage", 0),
+                    contentHash = item.optString("contentHash", ""),
+                    hasProgress = item.optBoolean("hasProgress", false),
+                    contentType = contentType,
+                    contentPath = item.optString("contentPath", ""),
+                    sourcePath = item.optString("sourcePath", ""),
+                    contentCount = item.optInt("contentCount", if (contentType == "epub") 0 else pagePaths.size)
+                )
             }
         }.getOrDefault(emptyList())
     }
@@ -48,8 +71,22 @@ object MangaLibraryStore {
 
     fun updateProgress(context: Context, id: String, page: Int) {
         save(context, all(context).map {
-            if (it.id == id) it.copy(lastPage = page.coerceAtLeast(0).coerceAtMost(if (it.contentType == "epub") 100000 else (it.pageFiles.size - 1).coerceAtLeast(0)), hasProgress = true) else it
+            if (it.id != id) return@map it
+            val maximum = when {
+                it.contentCount > 0 -> it.contentCount - 1
+                it.contentType == "epub" -> 100000
+                else -> it.pageFiles.size - 1
+            }
+            it.copy(
+                lastPage = page.coerceAtLeast(0).coerceAtMost(maximum.coerceAtLeast(0)),
+                hasProgress = true
+            )
         })
+    }
+
+    fun updateContentCount(context: Context, id: String, count: Int) {
+        require(count > 0) { "A publicação precisa ter páginas ou capítulos." }
+        save(context, all(context).map { if (it.id == id) it.copy(contentCount = count) else it })
     }
 
     fun `import`(context: Context, uris: List<Uri>, onProgress: (ImportProgress) -> Unit = {}): MangaItem {
@@ -115,7 +152,8 @@ object MangaLibraryStore {
                 val duplicate = all(context).firstOrNull { it.contentHash == hash && hash.isNotBlank() }
                 if (duplicate != null) throw DuplicateImportException(duplicate.title)
                 val item = MangaItem(id, publication.title.ifBlank { firstName.substringBeforeLast('.') }, emptyList(),
-                    contentHash = hash, contentType = "epub", contentPath = epubDir.absolutePath)
+                    contentHash = hash, contentType = "epub", contentPath = epubDir.absolutePath,
+                    contentCount = publication.chapters.size)
                 save(context, all(context) + item)
                 return item
             }
@@ -275,13 +313,73 @@ object MangaLibraryStore {
             val title = if (isArchive) firstName.substringBeforeLast('.', firstName).ifBlank {
                 "Mangá importado"
             } else "Mangá importado"
-            MangaItem(id, title, pages, contentHash = contentHash).also { save(context, all(context) + it) }
+            MangaItem(id, title, pages, contentHash = contentHash, contentCount = pages.size).also {
+                save(context, all(context) + it)
+            }
         } catch (error: Exception) {
             directory.deleteRecursively()
             throw error
         }
     }
 
+
+    private fun importScannedEpub(context: Context, file: File): MangaItem? {
+        val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+        val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
+        val id = "scan_epub_" + digest.take(12).joinToString("") { "%02x".format(it) }
+        if (all(context).any { it.id == id || it.sourcePath == path }) return null
+        if (file.length() > 512L * 1024 * 1024) return null
+        val directory = File(context.filesDir, "library/$id").apply { mkdirs() }
+        return try {
+            val epubDir = File(directory, "epub").apply { mkdirs() }
+            var entries = 0
+            var totalBytes = 0L
+            ZipFile(file).use { zip ->
+                val enumeration = zip.entries()
+                while (enumeration.hasMoreElements()) {
+                    val entry = enumeration.nextElement()
+                    if (entry.isDirectory) continue
+                    entries++
+                    require(entries <= 10000) { "O EPUB contém arquivos demais." }
+                    val relative = entry.name.replace('\\', '/')
+                    require(!relative.startsWith("/") && relative.split('/').none { it == ".." }) {
+                        "O EPUB contém um caminho inválido."
+                    }
+                    val output = File(epubDir, relative)
+                    require(output.canonicalPath.startsWith(epubDir.canonicalPath + File.separator)) {
+                        "O EPUB contém um caminho inválido."
+                    }
+                    output.parentFile?.mkdirs()
+                    zip.getInputStream(entry).use { input ->
+                        output.outputStream().use { out ->
+                            val buffer = ByteArray(32 * 1024)
+                            var count: Int
+                            while (input.read(buffer).also { count = it } > 0) {
+                                totalBytes += count
+                                require(totalBytes <= 512L * 1024 * 1024) {
+                                    "O EPUB ultrapassa o limite de 512 MB."
+                                }
+                                out.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                }
+            }
+            val publication = com.breno2840.velmora.epub.EpubPublication.open(epubDir)
+            MangaItem(
+                id = id,
+                title = publication.title.ifBlank { file.nameWithoutExtension },
+                pageFiles = emptyList(),
+                contentType = "epub",
+                contentPath = epubDir.absolutePath,
+                sourcePath = path,
+                contentCount = publication.chapters.size
+            )
+        } catch (_: Exception) {
+            directory.deleteRecursively()
+            null
+        }
+    }
 
     fun scanStorage(context: Context): Int {
         val existing = all(context).toMutableList()
@@ -305,9 +403,16 @@ object MangaLibraryStore {
                     visited.add(path)
             }.filter { it.isFile }.forEach fileLoop@{ file ->
                 val ext = file.extension.lowercase()
-                if (ext !in archiveExtensions) return@fileLoop
                 val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
                 if (path in knownPaths || !file.canRead()) return@fileLoop
+                if (ext == "epub") {
+                    val item = importScannedEpub(context, file) ?: return@fileLoop
+                    existing.add(item)
+                    knownPaths.add(path)
+                    added++
+                    return@fileLoop
+                }
+                if (ext !in archiveExtensions) return@fileLoop
                 try {
                     val names = if (ext == "cbz" || ext == "zip") {
                         ZipFile(file).use { zip ->
@@ -331,7 +436,7 @@ object MangaLibraryStore {
                     val id = "scan_" + digest.take(12).joinToString("") { "%02x".format(it) }
                     if (existing.any { it.id == id }) return@fileLoop
                     existing.add(MangaItem(id, file.nameWithoutExtension.ifBlank { "Publicação" },
-                        names, contentType = "archive", sourcePath = path))
+                        names, contentType = "archive", sourcePath = path, contentCount = names.size))
                     knownPaths.add(path)
                     added++
                 } catch (_: Exception) {
@@ -405,7 +510,9 @@ object MangaLibraryStore {
             manga.pageFiles.forEach(pages::put)
             array.put(JSONObject().put("id", manga.id).put("title", manga.title)
                 .put("pages", pages).put("lastPage", manga.lastPage).put("contentHash", manga.contentHash)
-                .put("hasProgress", manga.hasProgress).put("contentType", manga.contentType).put("contentPath", manga.contentPath).put("sourcePath", manga.sourcePath))
+                .put("hasProgress", manga.hasProgress).put("contentType", manga.contentType)
+                .put("contentPath", manga.contentPath).put("sourcePath", manga.sourcePath)
+                .put("contentCount", manga.contentCount))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, array.toString()).apply()
     }

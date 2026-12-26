@@ -2,15 +2,25 @@ package com.breno2840.velmora
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.breno2840.velmora.data.MangaLibraryStore
+import com.breno2840.velmora.data.ReaderSettings
+import com.breno2840.velmora.data.ReadingTracker
 import com.breno2840.velmora.epub.EpubPublication
 
 class EpubReaderActivity : Activity() {
@@ -19,53 +29,105 @@ class EpubReaderActivity : Activity() {
     private lateinit var bookId: String
     private lateinit var counter: TextView
     private var chapter = 0
-    private var fontSize = 18
+    private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
+    private var lineHeight = 1.72f
+    private var pageAnimation = true
+    private var keepScreenOn = false
+    private var pendingScrollPosition = 0f
     private val prefs by lazy { getSharedPreferences("velmora_epub_$bookId", MODE_PRIVATE) }
+    private val globalPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bookId = intent.getStringExtra(EXTRA_ID) ?: run { finish(); return }
         val item = MangaLibraryStore.find(this, bookId) ?: run { finish(); return }
         if (item.contentType != "epub" || item.contentPath.isBlank()) { finish(); return }
-        try { publication = EpubPublication.open(java.io.File(item.contentPath)) }
-        catch (error: Exception) {
+        try {
+            publication = EpubPublication.open(java.io.File(item.contentPath))
+        } catch (error: Exception) {
             Toast.makeText(this, error.message ?: "Não foi possível abrir este EPUB.", Toast.LENGTH_LONG).show()
-            finish(); return
+            finish()
+            return
         }
+        MangaLibraryStore.updateContentCount(this, bookId, publication.chapters.size)
         chapter = item.lastPage.coerceIn(0, publication.chapters.lastIndex)
-        fontSize = prefs.getInt("font_size", 18).coerceIn(12, 32)
-        theme = prefs.getInt("theme", 0).coerceIn(0, 2)
-        window.statusBarColor = Color.rgb(20,20,20)
-        window.navigationBarColor = Color.rgb(20,20,20)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(20,20,20)) }
+        fontSize = prefs.getInt(
+            "font_size",
+            globalPrefs.getInt(ReaderSettings.EPUB_FONT_SIZE, ReaderSettings.DEFAULT_FONT_SIZE)
+        ).coerceIn(12, 32)
+        theme = prefs.getInt("theme", globalPrefs.getInt(ReaderSettings.EPUB_THEME, 0)).coerceIn(0, 2)
+        lineHeight = prefs.getFloat(
+            "line_height",
+            globalPrefs.getFloat(ReaderSettings.EPUB_LINE_HEIGHT, 1.72f)
+        ).coerceIn(1.3f, 2.2f)
+        pageAnimation = prefs.getBoolean(
+            "page_animation",
+            globalPrefs.getBoolean(ReaderSettings.PAGE_ANIMATION, true)
+        )
+        keepScreenOn = prefs.getBoolean(
+            "keep_screen_on",
+            globalPrefs.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
+        )
+        applyKeepScreenOn()
+        window.statusBarColor = Color.rgb(20, 20, 20)
+        window.navigationBarColor = Color.rgb(20, 20, 20)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(20, 20, 20))
+        }
         val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8)); setBackgroundColor(Color.rgb(28,28,28))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setBackgroundColor(Color.rgb(28, 28, 28))
         }
         top.addView(action("‹", 30) { finish() }, LinearLayout.LayoutParams(dp(42), dp(48)))
-        top.addView(TextView(this).apply { text = item.title; textSize = 14f; setTextColor(Color.WHITE); maxLines = 1 },
-            LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(TextView(this).apply {
+            text = item.title
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(action("Aa", 18) { showAppearance() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         top.addView(action("☷", 22) { showContents() }, LinearLayout.LayoutParams(dp(42), dp(48)))
         root.addView(top)
+
         web = WebView(this).apply {
-            setBackgroundColor(Color.rgb(250,248,244))
+            setBackgroundColor(Color.rgb(250, 248, 244))
             settings.javaScriptEnabled = false
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.domStorageEnabled = false
+            settings.builtInZoomControls = true
+            settings.displayZoomControls = false
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) { applyReadingStyle(); updateCounter() }
+                override fun onPageFinished(view: WebView, url: String) {
+                    applyReadingStyle()
+                    updateCounter()
+                    restoreScrollPosition()
+                }
             }
+            setOnScrollChangeListener { view, _, scrollY, _, _ -> saveScrollPosition(view, scrollY) }
         }
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+
         val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(6)); setBackgroundColor(Color.rgb(28,28,28))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setBackgroundColor(Color.rgb(28, 28, 28))
         }
         bottom.addView(action("‹", 28) { move(-1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
-        counter = TextView(this).apply { textSize = 12f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER }
+        counter = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         bottom.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
         bottom.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
         root.addView(bottom)
@@ -74,6 +136,9 @@ class EpubReaderActivity : Activity() {
     }
 
     private fun loadChapter() {
+        if (!::publication.isInitialized || publication.chapters.isEmpty()) return
+        chapter = chapter.coerceIn(0, publication.chapters.lastIndex)
+        pendingScrollPosition = prefs.getFloat("scroll_$chapter", 0f)
         val file = publication.chapters[chapter].file
         web.loadUrl(android.net.Uri.fromFile(file).toString())
         MangaLibraryStore.updateProgress(this, bookId, chapter)
@@ -81,12 +146,13 @@ class EpubReaderActivity : Activity() {
     }
 
     private fun applyReadingStyle() {
+        if (!::web.isInitialized) return
         val colors = when (theme) {
             1 -> Triple("#202124", "#e8e6e3", "#c7b59b")
             2 -> Triple("#f3e8d0", "#453a2c", "#8a6545")
             else -> Triple("#faf8f4", "#292724", "#8b6d50")
         }
-        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:1.72!important;}body{max-width:760px!important;margin:0 auto!important;padding:24px 22px 48px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;}';})();"
+        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:760px!important;margin:0 auto!important;padding:${dp(24)}px ${dp(22)}px ${dp(48)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;}';})();"
         web.evaluateJavascript(css, null)
         web.setBackgroundColor(Color.parseColor(colors.first))
     }
@@ -94,41 +160,252 @@ class EpubReaderActivity : Activity() {
     private fun move(delta: Int) {
         val next = chapter + delta
         if (next !in publication.chapters.indices) return
-        chapter = next
-        loadChapter()
+        if (!pageAnimation || !::web.isInitialized) {
+            chapter = next
+            ReadingTracker.recordPageTurn(this, bookId)
+            loadChapter()
+            return
+        }
+        val direction = if (delta > 0) 1 else -1
+        web.animate().cancel()
+        web.animate()
+            .translationX(direction * dp(42).toFloat())
+            .alpha(0f)
+            .setDuration(140L)
+            .withEndAction {
+                if (isFinishing || isDestroyed) return@withEndAction
+                chapter = next
+                ReadingTracker.recordPageTurn(this, bookId)
+                loadChapter()
+                web.translationX = -direction * dp(42).toFloat()
+                web.alpha = 0f
+                web.animate().translationX(0f).alpha(1f).setDuration(240L).start()
+            }
+            .start()
     }
 
     private fun showContents() {
         AlertDialog.Builder(this).setTitle("Sumário")
-            .setSingleChoiceItems(publication.chapters.mapIndexed { i, item -> "${i + 1}. ${item.title}" }.toTypedArray(), chapter) { dialog, which ->
-                chapter = which; loadChapter(); dialog.dismiss()
-            }.setNegativeButton("Fechar", null).show()
+            .setSingleChoiceItems(publication.chapters.mapIndexed { index, item ->
+                "${index + 1}. ${item.title}"
+            }.toTypedArray(), chapter) { dialog, which ->
+                chapter = which
+                ReadingTracker.recordPageTurn(this, bookId)
+                loadChapter()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Fechar", null)
+            .show()
     }
 
     private fun showAppearance() {
-        val options = arrayOf("Diminuir texto", "Aumentar texto", "Tema claro", "Tema sépia", "Tema escuro")
-        AlertDialog.Builder(this).setTitle("Aparência da leitura").setItems(options) { _, which ->
-            when (which) {
-                0 -> fontSize = (fontSize - 1).coerceAtLeast(12)
-                1 -> fontSize = (fontSize + 1).coerceAtMost(32)
-                2 -> theme = 0
-                3 -> theme = 2
-                4 -> theme = 1
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(6), dp(20), dp(12))
+        }
+        val scroll = ScrollView(this).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(content)
+        }
+
+        content.addView(sectionTitle("TEXTO"))
+        val fontLabel = TextView(this).apply {
+            text = "Tamanho da fonte: $fontSize"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+        }
+        content.addView(fontLabel)
+        content.addView(SeekBar(this).apply {
+            max = 20
+            progress = fontSize - 12
+            progressTintList = ColorStateList.valueOf(0xFFD8BFA5.toInt())
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    fontSize = progress + 12
+                    fontLabel.text = "Tamanho da fonte: $fontSize"
+                    prefs.edit().putInt("font_size", fontSize).apply()
+                    applyReadingStyle()
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+
+        content.addView(sectionTitle("TEMA"))
+        val themes = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val light = radio("Claro", theme == 0)
+        val sepia = radio("Sépia", theme == 2)
+        val dark = radio("Escuro", theme == 1)
+        themes.addView(light)
+        themes.addView(sepia)
+        themes.addView(dark)
+        themes.setOnCheckedChangeListener { _, checkedId ->
+            theme = when (checkedId) {
+                sepia.id -> 2
+                dark.id -> 1
+                else -> 0
             }
-            prefs.edit().putInt("font_size", fontSize).putInt("theme", theme).apply()
+            prefs.edit().putInt("theme", theme).apply()
             applyReadingStyle()
-        }.show()
+        }
+        content.addView(themes, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        content.addView(sectionTitle("ESPAÇAMENTO"))
+        val spacingLabel = TextView(this).apply {
+            text = "Altura da linha: ${(lineHeight * 100).toInt()}%"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+        }
+        content.addView(spacingLabel)
+        content.addView(SeekBar(this).apply {
+            max = 90
+            progress = ((lineHeight * 100).toInt() - 130).coerceIn(0, 90)
+            progressTintList = ColorStateList.valueOf(0xFFD8BFA5.toInt())
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    lineHeight = (130 + progress) / 100f
+                    spacingLabel.text = "Altura da linha: ${(lineHeight * 100).toInt()}%"
+                    prefs.edit().putFloat("line_height", lineHeight).apply()
+                    applyReadingStyle()
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+            })
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
+
+        content.addView(sectionTitle("COMPORTAMENTO"))
+        val behavior = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            background = readerPanel()
+        }
+        behavior.addView(Switch(this).apply {
+            text = "Animação de virar página"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            isChecked = pageAnimation
+            setOnCheckedChangeListener { _, checked ->
+                pageAnimation = checked
+                prefs.edit().putBoolean("page_animation", checked).apply()
+            }
+        })
+        behavior.addView(dividerLine())
+        behavior.addView(Switch(this).apply {
+            text = "Manter tela ligada"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            isChecked = keepScreenOn
+            setOnCheckedChangeListener { _, checked ->
+                keepScreenOn = checked
+                prefs.edit().putBoolean("keep_screen_on", checked).apply()
+                applyKeepScreenOn()
+            }
+        })
+        content.addView(behavior, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Aparência da leitura")
+            .setView(scroll)
+            .setPositiveButton("Concluir", null)
+            .create()
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(readerPanel())
+        dialog.window?.setDimAmount(0.72f)
+        dialog.window?.setLayout(
+            minOf(resources.displayMetrics.widthPixels - dp(36), dp(460)),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun restoreScrollPosition() {
+        web.postDelayed({
+            val maximum = (web.contentHeight - web.height).coerceAtLeast(0)
+            if (maximum > 0 && pendingScrollPosition > 0f) {
+                web.scrollTo(0, (maximum * pendingScrollPosition).toInt())
+            }
+        }, 120L)
+    }
+
+    private fun saveScrollPosition(view: WebView, scrollY: Int) {
+        val maximum = (view.contentHeight - view.height).coerceAtLeast(0)
+        if (maximum <= 0) return
+        prefs.edit().putFloat("scroll_$chapter", (scrollY.toFloat() / maximum).coerceIn(0f, 1f)).apply()
     }
 
     private fun updateCounter() {
-        if (::counter.isInitialized) counter.text = "${chapter + 1} / ${publication.chapters.size}  •  ${publication.chapters[chapter].title}"
+        if (::counter.isInitialized && ::publication.isInitialized) {
+            counter.text = "${chapter + 1} / ${publication.chapters.size}  •  ${publication.chapters[chapter].title}"
+        }
+    }
+
+    private fun applyKeepScreenOn() {
+        if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun radio(value: String, checked: Boolean) = RadioButton(this).apply {
+        id = View.generateViewId()
+        text = value
+        textSize = 13f
+        setTextColor(Color.WHITE)
+        isChecked = checked
+    }
+
+    private fun sectionTitle(value: String) = TextView(this).apply {
+        text = value
+        textSize = 11f
+        letterSpacing = 0.08f
+        setTextColor(0xFFBFA58C.toInt())
+        setPadding(0, dp(18), 0, dp(8))
+    }
+
+    private fun dividerLine() = View(this).apply {
+        setBackgroundColor(0x263B403B)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply {
+            leftMargin = dp(4)
+            rightMargin = dp(4)
+        }
+    }
+
+    private fun readerPanel() = android.graphics.drawable.GradientDrawable().apply {
+        setColor(0xFF202321.toInt())
+        cornerRadius = dp(17).toFloat()
+        setStroke(dp(1), 0xFF343936.toInt())
     }
 
     private fun action(label: String, size: Int, click: () -> Unit) = TextView(this).apply {
-        text = label; textSize = size.toFloat(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+        text = label
+        textSize = size.toFloat()
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
         setOnClickListener { click() }
     }
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    override fun onDestroy() { if (::web.isInitialized) web.destroy(); super.onDestroy() }
-    companion object { const val EXTRA_ID = "epub_id" }
+
+    override fun onResume() {
+        super.onResume()
+        if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.start(this, bookId)
+    }
+
+    override fun onPause() {
+        if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
+        if (::web.isInitialized) web.destroy()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ID = "epub_id"
+    }
 }

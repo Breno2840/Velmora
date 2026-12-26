@@ -24,6 +24,8 @@ import android.widget.Switch
 import android.widget.TextView
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
+import com.breno2840.velmora.data.ReaderSettings
+import com.breno2840.velmora.data.ReadingTracker
 import com.irurueta.android.gl.curl.CurlTextureView
 
 class ReaderActivity : Activity() {
@@ -50,6 +52,7 @@ class ReaderActivity : Activity() {
     private var swipeNavigation = true
     private var showPageIndicator = true
     private var keepScreenOn = false
+    private var pageAnimation = true
     private var fitMode = FIT_SCREEN
 
     private val preferences by lazy {
@@ -71,7 +74,15 @@ class ReaderActivity : Activity() {
         tapNavigation = false
         swipeNavigation = preferences.getBoolean(KEY_SWIPE, true)
         showPageIndicator = preferences.getBoolean(KEY_COUNTER, true)
-        keepScreenOn = preferences.getBoolean(KEY_KEEP_SCREEN_ON, false)
+        val globalPreferences = getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE)
+        keepScreenOn = preferences.getBoolean(
+            KEY_KEEP_SCREEN_ON,
+            globalPreferences.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
+        )
+        pageAnimation = preferences.getBoolean(
+            "page_animation",
+            globalPreferences.getBoolean(ReaderSettings.PAGE_ANIMATION, true)
+        )
         fitMode = preferences.getInt(KEY_FIT, FIT_SCREEN).coerceIn(FIT_SCREEN, ORIGINAL_SIZE)
         if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -96,8 +107,8 @@ class ReaderActivity : Activity() {
             shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.34f)
             shadowOuterColorInMesh = floatArrayOf(0f, 0f, 0f, 0f)
             colorFactorOffsetInMesh = 0.24f
-            animationDurationTime = 920
-            pageJumpDurationTime = 920L
+            animationDurationTime = 720
+            pageJumpDurationTime = 720L
             allowLastPageCurl = false
             setBackgroundColor(Color.TRANSPARENT)
         }
@@ -221,6 +232,7 @@ class ReaderActivity : Activity() {
                 if (newPage != page) {
                     page = newPage
                     navigatedThisSession = true
+                    ReadingTracker.recordPageTurn(this@ReaderActivity, manga.id)
                 }
                 MangaLibraryStore.updateProgress(this@ReaderActivity, manga.id, page)
                 updatePageCounter()
@@ -345,7 +357,7 @@ class ReaderActivity : Activity() {
     private fun navigateToDisplayIndex(displayIndex: Int) {
         if (displayIndex !in manga.pageFiles.indices) return
         navigatedThisSession = true
-        if (curlView.pageProvider != null) {
+        if (curlView.pageProvider != null && pageAnimation) {
             curlView.setSmoothCurrentIndex(displayIndex)
         } else {
             page = pageProvider.sourceIndexForDisplay(displayIndex)
@@ -503,6 +515,7 @@ class ReaderActivity : Activity() {
         content.addView(settingGroup(fit))
 
         content.addView(sectionTitle("COMPORTAMENTO"))
+        val animationSwitch = settingSwitch("Animação de virar página", pageAnimation)
         val swipeSwitch = settingSwitch("Virar páginas ao arrastar", swipeNavigation)
         val counterSwitch = settingSwitch("Exibir posição da leitura", showPageIndicator)
         val screenSwitch = settingSwitch("Manter tela ligada", keepScreenOn)
@@ -510,6 +523,8 @@ class ReaderActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(4), dp(14), dp(4))
             background = readerPanel()
+            addView(animationSwitch)
+            addView(dividerLine())
             addView(swipeSwitch)
             addView(dividerLine())
             addView(counterSwitch)
@@ -551,6 +566,10 @@ class ReaderActivity : Activity() {
             preferences.edit().putInt(KEY_FIT, fitMode).apply()
             applyReaderAppearance()
             if (curlView.pageProvider != null) curlView.setCurrentIndex(curlView.currentIndex)
+        }
+        animationSwitch.setOnCheckedChangeListener { _, checked ->
+            pageAnimation = checked
+            preferences.edit().putBoolean("page_animation", checked).apply()
         }
         swipeSwitch.setOnCheckedChangeListener { _, checked ->
             swipeNavigation = checked
@@ -653,15 +672,18 @@ class ReaderActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (::manga.isInitialized) ReadingTracker.start(this, manga.id)
         if (::curlView.isInitialized) curlView.onResume()
     }
 
     override fun onPause() {
+        if (::manga.isInitialized) ReadingTracker.stop(this)
         if (::curlView.isInitialized) curlView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        if (::manga.isInitialized) ReadingTracker.stop(this)
         if (::pageProvider.isInitialized) pageProvider.close()
         super.onDestroy()
     }

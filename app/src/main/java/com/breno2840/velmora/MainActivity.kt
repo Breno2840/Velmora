@@ -31,11 +31,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
+import com.breno2840.velmora.data.AchievementStore
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ImportProgress
 import com.breno2840.velmora.data.DuplicateImportException
-import com.google.android.material.button.MaterialButton
+import com.breno2840.velmora.data.ReadingTracker
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -47,9 +48,9 @@ class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var library: LinearLayout
     private lateinit var featuredContainer: LinearLayout
+    private lateinit var statsContainer: LinearLayout
     private lateinit var importStatus: LinearLayout
     private lateinit var importStatusText: TextView
-    private lateinit var importButton: MaterialButton
     private var pendingUpdateApk: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,6 +106,11 @@ class MainActivity : Activity() {
         content.addView(label("Seus mangás, livros e quadrinhos reunidos.", 13, muted, false).apply { setPadding(0, 0, 0, dp(24)) })
         featuredContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(featuredContainer)
+        statsContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(16), 0, dp(4))
+        }
+        content.addView(statsContainer)
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(30), 0, dp(14))
         }
@@ -129,10 +135,18 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(9), dp(18), dp(9)); setBackgroundColor(Color.rgb(22,23,24))
         }
         bottom.addView(navItem("▦", "Biblioteca", true).apply {
-            isClickable = true; setOnClickListener { homeScroll.smoothScrollTo(0,0) }
+            isClickable = true; setOnClickListener { homeScroll.smoothScrollTo(0, 0) }
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        bottom.addView(navItem("⌕", "Arquivos", false).apply {
-            isClickable = true; setOnClickListener { ensureStorageAccess(force = true) }
+        bottom.addView(navItem("◷", "Ritmo", false).apply {
+            isClickable = true; setOnClickListener { openStats() }
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        bottom.addView(navItem("✓", "Conquistas", false).apply {
+            isClickable = true; setOnClickListener { openStats() }
+        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        bottom.addView(navItem("☼", "Ajustes", false).apply {
+            isClickable = true; setOnClickListener {
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            }
         }, LinearLayout.LayoutParams(0, dp(52), 1f))
         root.addView(bottom)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -145,6 +159,7 @@ class MainActivity : Activity() {
     private fun refreshLibrary() {
         if (!::library.isInitialized) return
         library.removeAllViews(); featuredContainer.removeAllViews()
+        if (::statsContainer.isInitialized) refreshStats()
         val items = MangaLibraryStore.all(this)
         if (items.isEmpty()) {
             val empty = LinearLayout(this).apply {
@@ -251,6 +266,36 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun refreshStats() {
+        statsContainer.removeAllViews()
+        val achievements = AchievementStore.all(this)
+        val unlocked = achievements.count { it.unlocked }
+        val cards = listOf(
+            Triple("TEMPO", ReadingTracker.formatDuration(ReadingTracker.totalTime(this)), "◷"),
+            Triple("ACERVO", MangaLibraryStore.all(this).size.toString(), "▤"),
+            Triple("CONQUISTAS", "$unlocked/${achievements.size}", "✓")
+        )
+        cards.forEachIndexed { index, (title, value, symbol) ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(Color.rgb(29, 31, 33), dp(16))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openStats() }
+            }
+            card.addView(label("$symbol  $title", 8, primary, true).apply { letterSpacing = 0.08f })
+            card.addView(label(value, 18, textColor, true).apply { setPadding(0, dp(7), 0, 0) })
+            statsContainer.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                if (index < 2) rightMargin = dp(10)
+            })
+        }
+    }
+
+    private fun openStats() {
+        startActivity(Intent(this, ReadingStatsActivity::class.java))
+    }
+
     private fun animateBookOpen(view: View, item: MangaItem) {
         val enabled = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("book_open_animation", true)
         if (!enabled) { openReader(item); return }
@@ -268,11 +313,12 @@ class MainActivity : Activity() {
     private fun showItemDetails(item: MangaItem) {
         val message = if (item.sourcePath.isNotBlank()) {
             val source = File(item.sourcePath)
-            "Nome: ${source.name}\\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\\nPáginas encontradas: ${item.pageFiles.size}\\n\\nCaminho completo:\\n${item.sourcePath}"
+            "Nome: ${source.name}\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: ${item.pageFiles.size}\n\nCaminho completo:\n${item.sourcePath}"
         } else "Este título foi importado para o armazenamento privado do Velmora."
+        val readingTime = ReadingTracker.formatDuration(ReadingTracker.totalForBook(this, item.id))
         AlertDialog.Builder(this)
             .setTitle(if (item.sourcePath.isNotBlank()) "Localização do arquivo" else "Arquivo importado")
-            .setMessage(message)
+            .setMessage("$message\n\nTempo de leitura: $readingTime")
             .setPositiveButton("Fechar", null)
             .show()
     }
@@ -460,7 +506,6 @@ class MainActivity : Activity() {
         data.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
         if (uris.isEmpty()) data.data?.let(uris::add)
         if (uris.isEmpty()) return
-        importButton.isEnabled = false
         showImportProgress(ImportProgress("Preparando importação…"))
         executor.execute {
             try {
@@ -469,7 +514,6 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     if (!isFinishing) {
-                        importButton.isEnabled = true
                         importStatus.visibility = View.GONE
                         refreshLibrary()
                         Toast.makeText(this, "${manga.title} adicionado à biblioteca.", Toast.LENGTH_LONG).show()
@@ -478,7 +522,6 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 runOnUiThread {
                     if (!isFinishing) {
-                        importButton.isEnabled = true
                         importStatus.visibility = View.GONE
                         val message = if (error is DuplicateImportException) error.message else error.message ?: "Não foi possível importar os arquivos."
                         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
