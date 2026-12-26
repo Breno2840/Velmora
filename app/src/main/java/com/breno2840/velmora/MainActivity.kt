@@ -113,8 +113,8 @@ class MainActivity : Activity() {
             rightMargin = dp(9)
         })
         val settings = TextView(this).apply {
-            text = "⋮"
-            textSize = 25f
+            text = "⚙"
+            textSize = 20f
             gravity = Gravity.CENTER
             setTextColor(textColor)
             background = rounded(surface, dp(14))
@@ -309,11 +309,15 @@ class MainActivity : Activity() {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(43, 37, 32), Color.rgb(31, 29, 27), Color.rgb(25, 25, 25))
+            ).apply { cornerRadius = dp(13).toFloat() }
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.BOTTOM
-            setPadding(if (style == "spines") dp(5) else 0, dp(5), dp(18), dp(5))
+            setPadding(dp(12), dp(18), dp(18), dp(20))
         }
         items.forEachIndexed { index, item ->
             if (style == "spines") {
@@ -330,6 +334,7 @@ class MainActivity : Activity() {
             } else {
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
+                    rotation = if (index % 2 == 0) -0.7f else 0.7f
                     isClickable = true
                     isFocusable = true
                     setOnClickListener { animateBookOpen(this, item) }
@@ -339,6 +344,7 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = rounded(Color.rgb(48, 45, 41), dp(10))
                     clipToOutline = true
+                    elevation = dp(5).toFloat()
                     contentDescription = "Capa de ${item.title}"
                     if (item.contentType == "epub") {
                         setImageResource(R.drawable.ic_velmora)
