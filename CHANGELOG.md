@@ -1,4 +1,4 @@
-## 0.1.0-beta45 — Estantes personalizáveis e tela Sobre
+## 0.1.0-beta46 — Estantes personalizáveis e tela Sobre
 - Adicionadas duas apresentações da biblioteca: livros pela lombada e capas de frente, selecionáveis nas configurações.
 - Criada uma estante com lombadas desenhadas nativamente, volumes, sombreamento e prateleira; o modo de capas mantém as capas reais das publicações.
 - Adicionada animação de destaque e abertura ao tocar em um livro, com opção para ativar ou desativar.
