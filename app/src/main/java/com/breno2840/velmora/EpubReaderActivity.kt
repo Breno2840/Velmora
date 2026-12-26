@@ -110,7 +110,9 @@ class EpubReaderActivity : Activity() {
                     restoreScrollPosition()
                 }
             }
-            setOnScrollChangeListener { view, _, scrollY, _, _ -> saveScrollPosition(view, scrollY) }
+            setOnScrollChangeListener { view, _, scrollY, _, _ ->
+                saveScrollPosition(view as WebView, scrollY)
+            }
         }
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
 
