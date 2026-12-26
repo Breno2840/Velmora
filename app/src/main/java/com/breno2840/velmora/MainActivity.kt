@@ -121,7 +121,7 @@ class MainActivity : Activity() {
             contentDescription = "Mais opções"
             isClickable = true
             isFocusable = true
-            setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
         toolbar.addView(settings, LinearLayout.LayoutParams(dp(42), dp(42)))
         root.addView(toolbar)

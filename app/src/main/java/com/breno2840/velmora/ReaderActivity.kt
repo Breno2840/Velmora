@@ -196,15 +196,15 @@ class ReaderActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        actions.addView(control("Início") { goToFirstPage() },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
+        actions.addView(control("|‹") { goToFirstPage() },
+            LinearLayout.LayoutParams(0, dp(46), 0.9f).apply { rightMargin = dp(5) })
         actions.addView(control("‹") { previousPage() },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
+            LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
         actions.addView(control("›") { nextPage() },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
-        actions.addView(control("Fim") { goToLastPage() },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
-        bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(44)))
+            LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
+        actions.addView(control("›|") { goToLastPage() },
+            LinearLayout.LayoutParams(0, dp(46), 0.9f))
+        bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(46)))
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
             setMargins(dp(12), 0, dp(12), dp(12))
@@ -480,33 +480,48 @@ class ReaderActivity : Activity() {
     private fun showReaderSettings() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(12))
+            setPadding(dp(20), dp(6), dp(20), dp(12))
         }
-        val scroll = ScrollView(this).apply { isFillViewport = false; addView(content) }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(content)
+        }
 
-        content.addView(sectionTitle("DIREÇÃO DE LEITURA"))
+        content.addView(sectionTitle("SENTIDO DA LEITURA"))
         val direction = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         val ltrOption = radio("Esquerda para direita", !rtl)
         val rtlOption = radio("Direita para esquerda", rtl)
-        direction.addView(ltrOption); direction.addView(rtlOption)
-        content.addView(direction)
+        direction.addView(ltrOption)
+        direction.addView(rtlOption)
+        content.addView(settingGroup(direction))
 
-        content.addView(sectionTitle("APARÊNCIA DA PÁGINA"))
+        content.addView(sectionTitle("TAMANHO DA PÁGINA"))
         val fit = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
         val fitScreen = radio("Ajustar à tela", fitMode == FIT_SCREEN)
         val original = radio("Tamanho original", fitMode == ORIGINAL_SIZE)
-        fit.addView(fitScreen); fit.addView(original)
-        content.addView(fit)
+        fit.addView(fitScreen)
+        fit.addView(original)
+        content.addView(settingGroup(fit))
 
-        content.addView(sectionTitle("CONTROLES"))
-        val swipeSwitch = settingSwitch("Deslizar para avançar ou voltar", swipeNavigation)
-        val counterSwitch = settingSwitch("Mostrar número da página", showPageIndicator)
-        val screenSwitch = settingSwitch("Manter a tela ligada durante a leitura", keepScreenOn)
-        content.addView(swipeSwitch)
-        content.addView(counterSwitch); content.addView(screenSwitch)
+        content.addView(sectionTitle("COMPORTAMENTO"))
+        val swipeSwitch = settingSwitch("Virar páginas ao arrastar", swipeNavigation)
+        val counterSwitch = settingSwitch("Exibir posição da leitura", showPageIndicator)
+        val screenSwitch = settingSwitch("Manter tela ligada", keepScreenOn)
+        val behavior = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            background = readerPanel()
+            addView(swipeSwitch)
+            addView(dividerLine())
+            addView(counterSwitch)
+            addView(dividerLine())
+            addView(screenSwitch)
+        }
+        content.addView(behavior)
 
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Configurações do leitor")
+            .setTitle("Leitura")
             .setView(scroll)
             .setPositiveButton("Concluir", null)
             .create()
@@ -539,7 +554,7 @@ class ReaderActivity : Activity() {
             applyReaderAppearance()
             if (curlView.pageProvider != null) curlView.setCurrentIndex(curlView.currentIndex)
         }
-                swipeSwitch.setOnCheckedChangeListener { _, checked ->
+        swipeSwitch.setOnCheckedChangeListener { _, checked ->
             swipeNavigation = checked
             preferences.edit().putBoolean(KEY_SWIPE, checked).apply()
         }
@@ -554,6 +569,34 @@ class ReaderActivity : Activity() {
             applyReaderAppearance()
         }
         dialog.show()
+        dialog.window?.setBackgroundDrawable(readerPanel())
+        dialog.window?.setDimAmount(0.72f)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(0xFFD8BFA5.toInt())
+        dialog.window?.setLayout(
+            minOf(resources.displayMetrics.widthPixels - dp(36), dp(440)),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun settingGroup(child: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), dp(5), dp(12), dp(5))
+        background = readerPanel()
+        addView(child)
+    }
+
+    private fun dividerLine() = View(this).apply {
+        setBackgroundColor(0x263B403B)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply {
+            leftMargin = dp(4)
+            rightMargin = dp(4)
+        }
+    }
+
+    private fun readerPanel() = android.graphics.drawable.GradientDrawable().apply {
+        setColor(0xFF202321.toInt())
+        cornerRadius = dp(17).toFloat()
+        setStroke(dp(1), 0xFF343936.toInt())
     }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
@@ -590,14 +633,23 @@ class ReaderActivity : Activity() {
 
     private fun control(symbol: String, action: () -> Unit) = TextView(this).apply {
         text = symbol
-        textSize = if (symbol.length > 1) 12f else 25f
+        textSize = 23f
         gravity = Gravity.CENTER
+        includeFontPadding = false
         setTextColor(0xFFF2F0EA.toInt())
         background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0xFF303430.toInt())
-            cornerRadius = dp(13).toFloat()
+            setColor(if (symbol == "‹" || symbol == "›") 0xFF393D39.toInt() else 0xFF292D2A.toInt())
+            cornerRadius = dp(15).toFloat()
+            setStroke(dp(1), 0x263B403B)
         }
-        if (symbol.length > 1) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        contentDescription = when (symbol) {
+            "|‹" -> "Primeira página"
+            "‹" -> "Página anterior"
+            "›" -> "Próxima página"
+            else -> "Última página"
+        }
+        isFocusable = true
+        isClickable = true
         setOnClickListener { action() }
     }
 

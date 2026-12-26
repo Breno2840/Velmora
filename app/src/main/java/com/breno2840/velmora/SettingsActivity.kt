@@ -87,7 +87,7 @@ class SettingsActivity : Activity() {
             topMargin = dp(28); bottomMargin = dp(10)
         })
         val about = row("Sobre o Velmora", "Créditos, bibliotecas utilizadas e licenças")
-        about.setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
+        about.setOnClickListener { startActivity(Intent(this@SettingsActivity, AboutActivity::class.java)) }
         body.addView(about)
         val releases = row("Versões e atualizações", "Consultar as versões publicadas do aplicativo")
         releases.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Breno2840/Velmora/releases"))) }

@@ -240,3 +240,11 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Removida a imagem de reserva da composição assim que o renderizador OpenGL termina a preparação inicial.
 - Liberada a referência visual da ImageView antiga para impedir que a página anterior apareça por trás da superfície de textura durante a atualização das páginas.
 - Mantido o bitmap inicial apenas como referência para cálculo do tamanho da página.
+
+
+## 0.1.0-beta49 — Refinamento dos controles de leitura
+
+- Corrigida a referência de contexto ao abrir as configurações da biblioteca, que impedia a compilação.
+- Reorganizados os comandos do leitor com ícones distintos para primeira página, anterior, próxima e última página.
+- Reestruturadas as configurações de leitura em grupos visuais separados, com opções de direção, ajuste da página e comportamento.
+- Melhorado o contraste e o acabamento do painel de configurações do leitor.
