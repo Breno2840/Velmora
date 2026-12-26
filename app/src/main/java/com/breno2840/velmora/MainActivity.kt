@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(30), 0, dp(14))
         }
-        heading.addView(label("Sua coleção", 22, textColor, true), LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(label("Sua estante", 22, textColor, true), LinearLayout.LayoutParams(0, -2, 1f))
         heading.addView(label("ACERVO", 9, muted, true).apply { letterSpacing = 0.15f })
         content.addView(heading)
         library = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -136,18 +136,10 @@ class MainActivity : Activity() {
         }
         bottom.addView(navItem("▦", "Biblioteca", true).apply {
             isClickable = true; setOnClickListener { homeScroll.smoothScrollTo(0, 0) }
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        bottom.addView(navItem("◷", "Ritmo", false).apply {
+        }, LinearLayout.LayoutParams(0, dp(60), 1f))
+        bottom.addView(navItem("◷", "Progresso", false).apply {
             isClickable = true; setOnClickListener { openStats() }
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        bottom.addView(navItem("✓", "Conquistas", false).apply {
-            isClickable = true; setOnClickListener { openStats() }
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
-        bottom.addView(navItem("☼", "Ajustes", false).apply {
-            isClickable = true; setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
-            }
-        }, LinearLayout.LayoutParams(0, dp(52), 1f))
+        }, LinearLayout.LayoutParams(0, dp(60), 1f))
         root.addView(bottom)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()); view.setPadding(0, bars.top, 0, bars.bottom); insets
@@ -208,7 +200,7 @@ class MainActivity : Activity() {
                 runOnUiThread { if(bitmap!=null && cover.parent!=null && !isFinishing && !isDestroyed) cover.setImageBitmap(bitmap) }
             }
         }
-        library.addView(label("${items.size} PUBLICAÇÕES",9,muted,true).apply {
+        library.addView(label("${items.size} LIVROS NA ESTANTE",10,muted,true).apply {
             letterSpacing = 0.13f; setPadding(0,0,0,dp(13))
         })
         val style = getSharedPreferences("velmora_ui",MODE_PRIVATE).getString("library_style","covers")
@@ -229,41 +221,89 @@ class MainActivity : Activity() {
             }
             return
         }
-        val cardWidth = (resources.displayMetrics.widthPixels-dp(56))/2
-        var row: LinearLayout? = null
-        items.forEachIndexed { index,item ->
-            if(index%2==0) {
-                row = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.TOP }
-                library.addView(row,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(18) })
+        buildCoverShelf(items)
+    }
+
+    private fun buildCoverShelf(items: List<MangaItem>) {
+        val columns = if (resources.displayMetrics.widthPixels >= dp(700)) 4 else 3
+        val spacing = dp(10)
+        val availableWidth = resources.displayMetrics.widthPixels - dp(52)
+        val bookWidth = ((availableWidth - spacing * (columns - 1)) / columns).coerceAtLeast(dp(72))
+        items.chunked(columns).forEach { rowItems ->
+            val shelf = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, 0, dp(20))
             }
-            val card = LinearLayout(this).apply {
-                orientation=LinearLayout.VERTICAL; setPadding(dp(7),dp(7),dp(7),dp(12))
-                background=rounded(Color.rgb(29,31,31),dp(16)); isClickable=true; isFocusable=true
-                setOnClickListener { animateBookOpen(this,item) }; setOnLongClickListener { showItemDetails(item); true }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.BOTTOM
+                setPadding(dp(4), 0, dp(4), 0)
             }
-            val cover = ImageView(this).apply {
-                scaleType=ImageView.ScaleType.CENTER_CROP; background=rounded(Color.rgb(43,45,43),dp(10))
-                clipToOutline=true; contentDescription="Capa de ${item.title}"
+            rowItems.forEachIndexed { index, item ->
+                row.addView(shelfBook(item, bookWidth), LinearLayout.LayoutParams(bookWidth, -2).apply {
+                    if (index < rowItems.lastIndex) rightMargin = spacing
+                })
             }
-            card.addView(cover,LinearLayout.LayoutParams(-1,(cardWidth-dp(14))*14/10))
-            if(item.contentType=="epub") {
-                cover.setBackgroundColor(Color.rgb(66,61,53)); cover.setImageResource(R.drawable.ic_velmora)
-                cover.scaleType=ImageView.ScaleType.CENTER_INSIDE
-            } else if(item.pageFiles.isNotEmpty()) {
-                executor.execute {
-                    val bitmap=runCatching { MangaLibraryStore.loadPageBitmap(this@MainActivity,item,0,620) }.getOrNull()
-                    runOnUiThread { if(bitmap!=null && cover.parent!=null && !isFinishing && !isDestroyed) cover.setImageBitmap(bitmap) }
+            shelf.addView(row)
+            shelf.addView(View(this).apply {
+                background = rounded(Color.rgb(74, 57, 43), dp(4))
+                elevation = dp(2).toFloat()
+            }, LinearLayout.LayoutParams(-1, dp(9)).apply {
+                leftMargin = dp(4)
+                rightMargin = dp(4)
+                topMargin = dp(9)
+            })
+            shelf.addView(View(this).apply {
+                setBackgroundColor(Color.rgb(38, 31, 26))
+            }, LinearLayout.LayoutParams(-1, dp(2)))
+            library.addView(shelf)
+        }
+    }
+
+    private fun shelfBook(item: MangaItem, bookWidth: Int): View {
+        val book = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { animateBookOpen(this, item) }
+            setOnLongClickListener { showItemDetails(item); true }
+        }
+        val cover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(Color.rgb(43, 45, 43), dp(7))
+            clipToOutline = true
+            contentDescription = "Capa de ${item.title}"
+        }
+        book.addView(cover, LinearLayout.LayoutParams(-1, (bookWidth * 1.45).toInt()))
+        if (item.contentType == "epub") {
+            cover.setBackgroundColor(Color.rgb(66, 61, 53))
+            cover.setImageResource(R.drawable.ic_velmora)
+            cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        } else if (item.pageFiles.isNotEmpty()) {
+            executor.execute {
+                val bitmap = runCatching {
+                    MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 620)
+                }.getOrNull()
+                runOnUiThread {
+                    if (bitmap != null && cover.parent != null && !isFinishing && !isDestroyed) {
+                        cover.setImageBitmap(bitmap)
+                    }
                 }
             }
-            card.addView(label(item.title,13,textColor,true).apply {
-                maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END; setPadding(dp(3),dp(10),dp(3),0)
-            },LinearLayout.LayoutParams(-1,dp(43)))
-            val status=if(item.contentType=="epub") "EPUB DIGITAL"
-                else if(item.hasProgress) "EM LEITURA · ${item.lastPage+1}/${item.pageFiles.size}" else "${item.pageFiles.size} PÁGINAS"
-            card.addView(label(status,8,muted,true).apply { letterSpacing=0.06f; setPadding(dp(3),dp(3),dp(3),0) })
-            val params=LinearLayout.LayoutParams(cardWidth,-2); if(index%2==0) params.rightMargin=dp(12)
-            row?.addView(card,params)
         }
+        book.addView(label(item.title, 13, textColor, true).apply {
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
+        val status = if (item.contentType == "epub") "EPUB"
+            else if (item.hasProgress) "${item.lastPage + 1}/${item.pageFiles.size}"
+            else "${item.pageFiles.size} págs."
+        book.addView(label(status, 10, muted, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, 0)
+        })
+        return book
     }
 
     private fun refreshStats() {
@@ -551,8 +591,8 @@ class MainActivity : Activity() {
     }
     private fun navItem(symbol: String, title: String, selected: Boolean): View {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        box.addView(label(symbol, 19, if (selected) primary else muted, true).apply { gravity = Gravity.CENTER })
-        box.addView(label(title, 10, if (selected) textColor else muted, selected).apply { gravity = Gravity.CENTER })
+        box.addView(label(symbol, 22, if (selected) primary else muted, true).apply { gravity = Gravity.CENTER })
+        box.addView(label(title, 12, if (selected) textColor else muted, selected).apply { gravity = Gravity.CENTER })
         return box
     }
     private fun label(value: String, size: Int, color: Int, bold: Boolean) = TextView(this).apply {

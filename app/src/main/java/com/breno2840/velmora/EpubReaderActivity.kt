@@ -3,13 +3,18 @@ package com.breno2840.velmora
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -18,6 +23,9 @@ import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReaderSettings
 import com.breno2840.velmora.data.ReadingTracker
@@ -25,6 +33,7 @@ import com.breno2840.velmora.epub.EpubPublication
 
 class EpubReaderActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var pageContainer: FrameLayout
     private lateinit var publication: EpubPublication
     private lateinit var bookId: String
     private lateinit var counter: TextView
@@ -33,6 +42,7 @@ class EpubReaderActivity : Activity() {
     private var theme = 0
     private var lineHeight = 1.72f
     private var pageAnimation = true
+    private var pageTurnInProgress = false
     private var keepScreenOn = false
     private var pendingScrollPosition = 0f
     private val prefs by lazy { getSharedPreferences("velmora_epub_$bookId", MODE_PRIVATE) }
@@ -72,6 +82,7 @@ class EpubReaderActivity : Activity() {
         applyKeepScreenOn()
         window.statusBarColor = Color.rgb(20, 20, 20)
         window.navigationBarColor = Color.rgb(20, 20, 20)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -114,7 +125,9 @@ class EpubReaderActivity : Activity() {
                 saveScrollPosition(view as WebView, scrollY)
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
+        pageContainer = FrameLayout(this)
+        pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
+        root.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -134,6 +147,12 @@ class EpubReaderActivity : Activity() {
         bottom.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
         root.addView(bottom)
         setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
         loadChapter()
     }
 
@@ -161,29 +180,64 @@ class EpubReaderActivity : Activity() {
 
     private fun move(delta: Int) {
         val next = chapter + delta
-        if (next !in publication.chapters.indices) return
-        if (!pageAnimation || !::web.isInitialized) {
+        if (next !in publication.chapters.indices || pageTurnInProgress) return
+        if (!pageAnimation || !::web.isInitialized || web.width <= 0 || web.height <= 0) {
             chapter = next
             ReadingTracker.recordPageTurn(this, bookId)
             loadChapter()
             return
         }
+        val snapshot = capturePage() ?: run {
+            chapter = next
+            ReadingTracker.recordPageTurn(this, bookId)
+            loadChapter()
+            return
+        }
+        pageTurnInProgress = true
         val direction = if (delta > 0) 1 else -1
-        web.animate().cancel()
-        web.animate()
-            .translationX(direction * dp(42).toFloat())
-            .alpha(0f)
-            .setDuration(140L)
-            .withEndAction {
-                if (isFinishing || isDestroyed) return@withEndAction
-                chapter = next
-                ReadingTracker.recordPageTurn(this, bookId)
-                loadChapter()
-                web.translationX = -direction * dp(42).toFloat()
-                web.alpha = 0f
-                web.animate().translationX(0f).alpha(1f).setDuration(240L).start()
+        chapter = next
+        ReadingTracker.recordPageTurn(this, bookId)
+        loadChapter()
+        val page = ImageView(this).apply {
+            setImageBitmap(snapshot)
+            scaleType = ImageView.ScaleType.FIT_XY
+            elevation = dp(4).toFloat()
+        }
+        pageContainer.addView(page, FrameLayout.LayoutParams(-1, -1))
+        page.post {
+            if (isFinishing || isDestroyed) {
+                pageContainer.removeView(page)
+                snapshot.recycle()
+                pageTurnInProgress = false
+                return@post
             }
-            .start()
+            page.pivotX = if (direction > 0) 0f else page.width.toFloat()
+            page.pivotY = page.height / 2f
+            page.cameraDistance = 12000f * resources.displayMetrics.density
+            page.animate()
+                .rotationY(if (direction > 0) -180f else 180f)
+                .alpha(0f)
+                .setDuration(420L)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .withEndAction {
+                    pageContainer.removeView(page)
+                    page.setImageBitmap(null)
+                    snapshot.recycle()
+                    pageTurnInProgress = false
+                }
+                .start()
+        }
+    }
+
+    private fun capturePage(): Bitmap? {
+        if (web.width <= 0 || web.height <= 0) return null
+        return try {
+            val bitmap = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
+            web.draw(Canvas(bitmap))
+            bitmap
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun showContents() {

@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,6 +21,9 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReaderSettings
@@ -39,7 +41,6 @@ class ReaderActivity : Activity() {
     private var touchDownY = 0f
     private var lastTapX = 0f
     private var touchMoved = false
-    private var programmaticTurnInProgress = false
     private lateinit var topBar: View
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
@@ -61,6 +62,7 @@ class ReaderActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or
@@ -219,6 +221,17 @@ class ReaderActivity : Activity() {
             setMargins(dp(12), 0, dp(12), dp(12))
         })
         setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val topParams = topBar.layoutParams as FrameLayout.LayoutParams
+            topParams.setMargins(dp(12) + bars.left, dp(10) + bars.top, dp(12) + bars.right, 0)
+            topBar.layoutParams = topParams
+            val bottomParams = bottomBar.layoutParams as FrameLayout.LayoutParams
+            bottomParams.setMargins(dp(12) + bars.left, 0, dp(12) + bars.right, dp(12) + bars.bottom)
+            bottomBar.layoutParams = bottomParams
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCurlBounds() }
         applyReaderAppearance()
 
@@ -266,7 +279,7 @@ class ReaderActivity : Activity() {
                 }
                 MotionEvent.ACTION_UP -> {
                     lastTapX = event.x
-                    if (!swipeNavigation && !programmaticTurnInProgress) {
+                    if (!swipeNavigation) {
                         if (!touchMoved) handlePageTap(event.x)
                         return@setOnTouchListener true
                     }
@@ -275,21 +288,18 @@ class ReaderActivity : Activity() {
                     if (!swipeNavigation) return@setOnTouchListener true
                 }
             }
-            !swipeNavigation && !programmaticTurnInProgress
+            !swipeNavigation
         }
 
+        curlView.pageProvider = pageProvider
+        curlView.setCurrentIndex(pageProvider.displayIndexForSource(page))
         renderPage()
         val initialDisplayIndex = pageProvider.displayIndexForSource(page)
         pageProvider.preloadAround(initialDisplayIndex) {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
-                    // The ImageView is only a startup fallback. Leaving it visible
-                    // beneath the TextureView lets its stale bitmap flash through
-                    // while OpenGL replaces page textures after every turn.
                     image.setImageDrawable(null)
                     image.visibility = View.GONE
-                    curlView.pageProvider = pageProvider
-                    curlView.setCurrentIndex(pageProvider.displayIndexForSource(page))
                 }
             }
         }
@@ -406,64 +416,13 @@ class ReaderActivity : Activity() {
     }
 
     private fun nextPage() {
-        if (curlView.currentIndex < manga.pageFiles.lastIndex) simulateButtonTurn(true)
+        val next = curlView.currentIndex + 1
+        if (next < manga.pageFiles.size) navigateToDisplayIndex(next)
     }
 
     private fun previousPage() {
-        if (curlView.currentIndex > 0) simulateButtonTurn(false)
-    }
-
-    // Use the renderer's ordinary drag path for single-page button turns.
-    // setSmoothCurrentIndex() rebuilds every mesh/texture at the end of each
-    // jump, which can expose a blank frame during the swap.
-    private fun simulateButtonTurn(forward: Boolean) {
-        if (programmaticTurnInProgress || curlView.curlState != CurlTextureView.CURL_NONE) return
-        val width = curlView.width.toFloat()
-        val height = curlView.height.toFloat()
-        if (width <= 1f || height <= 1f) return
-
-        programmaticTurnInProgress = true
-        val downTime = SystemClock.uptimeMillis()
-        val y = height * 0.5f
-        val startX = if (forward) width * 0.94f else width * 0.06f
-        val endX = if (forward) width * 0.06f else width * 0.94f
-        dispatchCurlTouch(MotionEvent.ACTION_DOWN, startX, y, downTime)
-        animateButtonTurnStep(downTime, startX, endX, y, 1)
-    }
-
-    private fun animateButtonTurnStep(
-        downTime: Long, startX: Float, endX: Float, y: Float, step: Int
-    ) {
-        val totalSteps = 16
-        curlView.postDelayed({
-            if (isFinishing || isDestroyed) {
-                programmaticTurnInProgress = false
-                return@postDelayed
-            }
-            val t = step.toFloat() / totalSteps
-            val eased = t * t * (3f - 2f * t)
-            val x = startX + (endX - startX) * eased
-            dispatchCurlTouch(MotionEvent.ACTION_MOVE, x, y, downTime)
-            if (step < totalSteps) {
-                animateButtonTurnStep(downTime, startX, endX, y, step + 1)
-            } else {
-                curlView.postDelayed({
-                    dispatchCurlTouch(MotionEvent.ACTION_UP, endX, y, downTime)
-                    programmaticTurnInProgress = false
-                }, 24L)
-            }
-        }, 16L)
-    }
-
-    private fun dispatchCurlTouch(action: Int, x: Float, y: Float, downTime: Long) {
-        val event = MotionEvent.obtain(
-            downTime, SystemClock.uptimeMillis(), action, x, y, 0
-        )
-        try {
-            curlView.dispatchTouchEvent(event)
-        } finally {
-            event.recycle()
-        }
+        val previous = curlView.currentIndex - 1
+        if (previous >= 0) navigateToDisplayIndex(previous)
     }
 
     private fun turnToPage(target: Int) {

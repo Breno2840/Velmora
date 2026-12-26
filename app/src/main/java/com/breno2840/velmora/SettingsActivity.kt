@@ -174,7 +174,7 @@ class SettingsActivity : Activity() {
 
     private fun renderStyleOptions() {
         options.removeAllViews()
-        styleOption("Capas de frente", "Veja as capas como em uma biblioteca digital.", "covers", "▤")
+        styleOption("Capas na estante", "Organize as capas em prateleiras na sua biblioteca.", "covers", "▤")
         options.addView(VelmoraUi.divider(this), LinearLayout.LayoutParams(-1, dp(1)).apply {
             topMargin = dp(7)
             bottomMargin = dp(7)
