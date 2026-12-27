@@ -1,3 +1,9 @@
+## Em desenvolvimento — Biblioteca premium e descoberta de arquivos
+- Adicionado um terceiro modo de biblioteca, em lista editorial, com capa à esquerda, metadados e progresso à direita; os modos de capas e lombadas continuam disponíveis.
+- A varredura automática agora contabiliza EPUBs e arquivos compactados reconhecidos pela extensão, mas que não puderam ser indexados, em vez de ignorá-los silenciosamente.
+- A tela inicial informa quando arquivos EPUB/CBR/CBZ/RAR/ZIP foram encontrados, mas precisam ser importados manualmente.
+- Mantidos os arquivos originais, o armazenamento local e os leitores existentes.
+
 ## 0.1.0-beta47 — Redesign da biblioteca e configurações
 - Substituído o menu de configurações em popup por uma tela própria, com opções visuais claras e preferências persistentes.
 - Reorganizada a página inicial com hierarquia editorial e retomada de leitura somente quando existe progresso.
