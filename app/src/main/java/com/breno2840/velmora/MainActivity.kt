@@ -1,65 +1,97 @@
 package com.breno2840.velmora
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.ProgressDialog
-import android.os.Build
-import android.os.Environment
-import android.provider.Settings
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.ImageView
+import android.view.animation.DecelerateInterpolator
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import java.io.File
-import com.breno2840.velmora.data.AchievementStore
+import com.breno2840.velmora.data.DuplicateImportException
+import com.breno2840.velmora.data.ImportProgress
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
-import com.breno2840.velmora.data.ImportProgress
-import com.breno2840.velmora.data.DuplicateImportException
 import com.breno2840.velmora.data.ReadingTracker
+import com.breno2840.velmora.ui.VelmoraUi
+import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val screenBackground = Color.rgb(17, 18, 20)
-    private val surface = Color.rgb(27, 29, 32)
-    private val primary = Color.rgb(199, 169, 138)
-    private val muted = Color.rgb(167, 162, 156)
-    private val textColor = Color.rgb(242, 238, 233)
+    private val bg = VelmoraUi.Background
+    private val surface = VelmoraUi.Surface
+    private val navBar = VelmoraUi.NavBar
+    private val primary = VelmoraUi.Primary
+    private val onPrimary = VelmoraUi.OnPrimary
+    private val muted = VelmoraUi.Muted
+    private val textColor = VelmoraUi.Text
+    private val dividerColor = VelmoraUi.Border
+    private val trackColor = VelmoraUi.Track
+
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var library: LinearLayout
-    private lateinit var featuredContainer: LinearLayout
-    private lateinit var statsContainer: LinearLayout
+    private lateinit var tabsRow: LinearLayout
+    private lateinit var searchBar: LinearLayout
+    private lateinit var searchInput: EditText
     private lateinit var importStatus: LinearLayout
     private lateinit var importStatusText: TextView
+    private lateinit var homeScroll: ScrollView
     private var pendingUpdateApk: File? = null
+
+    private enum class FilterTab(val label: String) {
+        ALL("Todos"),
+        READING("Lendo"),
+        TO_READ("A ler"),
+        READ("Lidos"),
+        FAVORITES("Favoritos")
+    }
+
+    private enum class SortMode(val label: String) {
+        RECENT("Recentes"),
+        TITLE("Título (A–Z)"),
+        PROGRESS("Progresso")
+    }
+
+    private var activeTab = FilterTab.ALL
+    private var sortMode = SortMode.RECENT
+    private var searchQuery = ""
+    private var scanInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = screenBackground
-        window.navigationBarColor = surface
+        window.statusBarColor = bg
+        window.navigationBarColor = navBar
         setContentView(buildHome())
-        refreshLibrary()
+        refreshLibrary(animate = true)
         window.decorView.postDelayed({ ensureStorageAccess() }, 700)
         window.decorView.postDelayed({ checkForUpdates(silent = true) }, 1800)
     }
@@ -69,292 +101,576 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private lateinit var homeScroll: ScrollView
-    private lateinit var collectionAnchor: LinearLayout
-
     private fun buildHome(): View {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(screenBackground) }
+        val root = FrameLayout(this).apply { setBackgroundColor(bg) }
+
+        val mainColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+        }
+
+        // Top app bar: VELMORA + Search, Sort, More
         val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(22), dp(12), dp(22), dp(10))
-        }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-        brand.addView(label("V E L M O R A", 13, textColor, true))
-        brand.addView(label("LEITURA, NO SEU RITMO", 8, muted, true).apply { letterSpacing = 0.13f; setPadding(0, dp(4), 0, 0) })
-        toolbar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val add = TextView(this).apply {
-            text = "+"; textSize = 28f; gravity = Gravity.CENTER; setTextColor(Color.rgb(24,24,22))
-            background = rounded(primary, dp(16)); contentDescription = "Adicionar publicação"
-            isClickable = true; isFocusable = true; setOnClickListener { openImporter() }
-        }
-        toolbar.addView(add, LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(10) })
-        val settings = TextView(this).apply {
-            text = "☼"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(textColor)
-            background = rounded(Color.rgb(37,39,40), dp(16)); contentDescription = "Configurações"
-            isClickable = true; isFocusable = true
-            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
-        }
-        toolbar.addView(settings, LinearLayout.LayoutParams(dp(46), dp(46)))
-        root.addView(toolbar)
-
-        homeScroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(30)) }
-        content.addView(label("BIBLIOTECA PESSOAL", 10, primary, true).apply { letterSpacing = 0.19f })
-        content.addView(label("Entre nas\nsuas histórias.", 35, textColor, true).apply {
-            letterSpacing = -0.045f; setLineSpacing(dp(-3).toFloat(), 1f); setPadding(0, dp(9), 0, dp(8))
-        })
-        content.addView(label("Seus mangás, livros e quadrinhos reunidos.", 13, muted, false).apply { setPadding(0, 0, 0, dp(24)) })
-        featuredContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(featuredContainer)
-        statsContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(16), 0, dp(4))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(14), dp(12), dp(10))
         }
-        content.addView(statsContainer)
-        val heading = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(30), 0, dp(14))
+        val brand = VelmoraUi.text(this, "VELMORA", 22, textColor, bold = true, serif = true).apply {
+            letterSpacing = 0.08f
         }
-        heading.addView(label("Sua estante", 22, textColor, true), LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(label("ACERVO", 9, muted, true).apply { letterSpacing = 0.15f })
-        content.addView(heading)
-        library = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(library)
-        importStatus = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = rounded(surface, dp(16)); visibility = View.GONE
-        }
-        importStatusText = label("Preparando importação…", 12, textColor, true)
-        importStatus.addView(importStatusText)
-        importStatus.addView(ProgressBar(this).apply { isIndeterminate = true }, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(9) })
-        content.addView(importStatus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-        homeScroll.addView(content)
-        root.addView(homeScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        toolbar.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
 
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(dp(18), dp(9), dp(18), dp(9)); setBackgroundColor(Color.rgb(22,23,24))
+        toolbar.addView(iconButton("⌕", 24, "Buscar livros") {
+            toggleSearch()
+        })
+        toolbar.addView(iconButton("≡", 24, "Ordenar") {
+            showSortMenu(it)
+        })
+        toolbar.addView(iconButton("⋮", 22, "Mais opções") {
+            showOverflowMenu(it)
+        })
+        mainColumn.addView(toolbar)
+
+        // Expandable search bar
+        searchBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = VelmoraUi.card(this@MainActivity, surface, 14, stroke = true)
+            setPadding(dp(14), dp(4), dp(8), dp(4))
+            visibility = View.GONE
         }
-        bottom.addView(navItem("▦", "Biblioteca", true).apply {
-            isClickable = true; setOnClickListener { homeScroll.smoothScrollTo(0, 0) }
-        }, LinearLayout.LayoutParams(0, dp(60), 1f))
-        bottom.addView(navItem("◷", "Progresso", false).apply {
-            isClickable = true; setOnClickListener { openStats() }
-        }, LinearLayout.LayoutParams(0, dp(60), 1f))
-        root.addView(bottom)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()); view.setPadding(0, bars.top, 0, bars.bottom); insets
+        searchInput = EditText(this).apply {
+            hint = "Buscar por título…"
+            setHintTextColor(muted)
+            setTextColor(textColor)
+            textSize = 14f
+            background = null
+            isSingleLine = true
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    searchQuery = s?.toString()?.trim().orEmpty()
+                    refreshLibrary(animate = false)
+                }
+            })
+        }
+        searchBar.addView(searchInput, LinearLayout.LayoutParams(0, -2, 1f))
+        searchBar.addView(iconButton("✕", 16, "Fechar busca") {
+            searchInput.setText("")
+            searchQuery = ""
+            searchBar.visibility = View.GONE
+            refreshLibrary(animate = false)
+        })
+        mainColumn.addView(searchBar, LinearLayout.LayoutParams(-1, dp(46)).apply {
+            leftMargin = dp(20)
+            rightMargin = dp(20)
+            bottomMargin = dp(8)
+        })
+
+        // Filter tabs: Todos | Lendo | A ler | Lidos | Favoritos
+        val tabsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        tabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(14), dp(2), dp(14), 0)
+        }
+        tabsScroll.addView(tabsRow)
+        mainColumn.addView(tabsScroll)
+        mainColumn.addView(VelmoraUi.divider(this))
+        buildTabs()
+
+        // Import / Scan status banner
+        importStatus = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = VelmoraUi.card(this@MainActivity, surface, 14, stroke = true)
+            visibility = View.GONE
+        }
+        importStatusText = VelmoraUi.text(this, "Preparando importação…", 12, textColor, bold = true)
+        importStatus.addView(importStatusText)
+        importStatus.addView(
+            ProgressBar(this).apply { isIndeterminate = true },
+            LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(8) }
+        )
+        mainColumn.addView(importStatus, LinearLayout.LayoutParams(-1, -2).apply {
+            leftMargin = dp(20)
+            rightMargin = dp(20)
+            topMargin = dp(12)
+        })
+
+        // Book list scroll area
+        homeScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        library = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(6), 0, dp(104))
+        }
+        homeScroll.addView(library)
+        mainColumn.addView(homeScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // Bottom navigation bar: Biblioteca | Estatísticas | Ajustes
+        mainColumn.addView(VelmoraUi.divider(this))
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(navBar)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        bottom.addView(navItem("📖", "Biblioteca", true) {
+            homeScroll.smoothScrollTo(0, 0)
+        }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        bottom.addView(navItem("📊", "Estatísticas", false) {
+            startActivity(Intent(this@MainActivity, ReadingStatsActivity::class.java))
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        bottom.addView(navItem("⚙", "Ajustes", false) {
+            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        }, LinearLayout.LayoutParams(0, dp(56), 1f))
+        mainColumn.addView(bottom)
+
+        root.addView(mainColumn, FrameLayout.LayoutParams(-1, -1))
+
+        // Floating Action Button (+)
+        val fab = TextView(this).apply {
+            text = "+"
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(onPrimary)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(primary)
+            }
+            elevation = dp(8).toFloat()
+            contentDescription = "Adicionar livro"
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                VelmoraUi.animatePress(this)
+                openImporter()
+            }
+        }
+        root.addView(
+            fab,
+            FrameLayout.LayoutParams(dp(58), dp(58)).apply {
+                gravity = Gravity.BOTTOM or Gravity.END
+                rightMargin = dp(20)
+                bottomMargin = dp(90)
+            }
+        )
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            mainColumn.setPadding(0, bars.top, 0, bars.bottom)
+            (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = bars.bottom + dp(88)
+            insets
         }
         ViewCompat.requestApplyInsets(root)
         return root
     }
 
-    private fun refreshLibrary() {
-        if (!::library.isInitialized) return
-        library.removeAllViews(); featuredContainer.removeAllViews()
-        if (::statsContainer.isInitialized) refreshStats()
-        val items = MangaLibraryStore.all(this)
-        if (items.isEmpty()) {
-            val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(22), dp(32), dp(22), dp(30)); background = rounded(Color.rgb(29,31,31), dp(22))
-            }
-            empty.addView(label("✧", 34, primary, true).apply { gravity = Gravity.CENTER })
-            empty.addView(label("Sua próxima história começa aqui", 17, textColor, true).apply {
-                gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER; setPadding(0, dp(13), 0, dp(7))
-            })
-            empty.addView(label("Adicione um mangá, livro ou quadrinho para montar sua coleção.", 12, muted, false).apply {
-                gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
-            })
-            empty.addView(TextView(this).apply {
-                text = "＋  ADICIONAR PUBLICAÇÃO"; textSize = 10f; letterSpacing = 0.08f; gravity = Gravity.CENTER
-                setTextColor(Color.rgb(24,24,22)); background = rounded(primary, dp(14)); setPadding(dp(18),dp(13),dp(18),dp(13))
-                isClickable = true; setOnClickListener { openImporter() }
-            }, LinearLayout.LayoutParams(-2,-2).apply { topMargin = dp(20) })
-            library.addView(empty); return
-        }
-        val featured = items.firstOrNull { it.hasProgress }
-        if (featured != null) {
-            val resume = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14),dp(14),dp(16),dp(14)); background = rounded(Color.rgb(35,38,36),dp(20))
-                isClickable = true; isFocusable = true; setOnClickListener { openReader(featured) }
-            }
-            val cover = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(Color.rgb(48,49,45),dp(8))
-                clipToOutline = true; contentDescription = "Capa de ${featured.title}"
-            }
-            resume.addView(cover,LinearLayout.LayoutParams(dp(82),dp(112)))
-            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(15),0,0,0) }
-            info.addView(label("CONTINUE DE ONDE PAROU",9,primary,true).apply { letterSpacing = 0.1f })
-            info.addView(label(featured.title,16,textColor,true).apply {
-                maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0,dp(8),0,dp(7))
-            })
-            val position = if (featured.contentType == "epub") "Capítulo ${featured.lastPage+1}"
-                else "Página ${featured.lastPage+1} de ${featured.pageFiles.size}"
-            info.addView(label(position,11,muted,false))
-            info.addView(View(this).apply { background = rounded(primary,dp(3)) },
-                LinearLayout.LayoutParams(dp(58),dp(3)).apply { topMargin = dp(12) })
-            resume.addView(info,LinearLayout.LayoutParams(0,-2,1f)); featuredContainer.addView(resume)
-            executor.execute {
-                val bitmap = runCatching { MangaLibraryStore.loadPageBitmap(this,featured,0,500) }.getOrNull()
-                runOnUiThread { if(bitmap!=null && cover.parent!=null && !isFinishing && !isDestroyed) cover.setImageBitmap(bitmap) }
-            }
-        }
-        library.addView(label("${items.size} LIVROS NA ESTANTE",10,muted,true).apply {
-            letterSpacing = 0.13f; setPadding(0,0,0,dp(13))
-        })
-        val style = getSharedPreferences("velmora_ui",MODE_PRIVATE).getString("library_style","covers")
-        if (style == "spines") {
-            items.forEachIndexed { index,item ->
-                val entry = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(10),dp(9),dp(14),dp(9)); background = rounded(Color.rgb(29,31,31),dp(15))
-                    isClickable = true; isFocusable = true; setOnClickListener { animateBookOpen(this,item) }
-                    setOnLongClickListener { showItemDetails(item); true }
+    private fun buildTabs() {
+        tabsRow.removeAllViews()
+        FilterTab.values().forEach { tab ->
+            val selected = tab == activeTab
+            val tabView = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(12), dp(10), dp(12), 0)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    if (activeTab != tab) {
+                        activeTab = tab
+                        buildTabs()
+                        refreshLibrary(animate = true)
+                    }
                 }
-                entry.addView(ShelfSpineView(this,item.title,index),LinearLayout.LayoutParams(dp(42),dp(86)))
-                val meta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13),0,0,0) }
-                meta.addView(label(item.title,14,textColor,true).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END })
-                meta.addView(label(if(item.contentType=="epub") "Livro digital" else "${item.pageFiles.size} páginas",11,muted,false).apply { setPadding(0,dp(6),0,0) })
-                entry.addView(meta,LinearLayout.LayoutParams(0,-2,1f))
-                library.addView(entry,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) })
             }
+            tabView.addView(
+                VelmoraUi.text(
+                    this,
+                    tab.label,
+                    14,
+                    if (selected) primary else muted,
+                    bold = selected
+                ).apply {
+                    setPadding(0, 0, 0, dp(10))
+                }
+            )
+            tabView.addView(
+                View(this).apply {
+                    background = if (selected) rounded(primary, dp(2)) else null
+                },
+                LinearLayout.LayoutParams(-1, dp(3))
+            )
+            tabsRow.addView(tabView)
+        }
+    }
+
+    private fun toggleSearch() {
+        if (searchBar.visibility == View.VISIBLE) {
+            searchBar.visibility = View.GONE
+            searchInput.setText("")
+            searchQuery = ""
+            refreshLibrary(animate = false)
+        } else {
+            searchBar.alpha = 0f
+            searchBar.visibility = View.VISIBLE
+            searchBar.animate().alpha(1f).setDuration(180).start()
+            searchInput.requestFocus()
+        }
+    }
+
+    private fun showSortMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        SortMode.values().forEachIndexed { i, mode ->
+            val prefix = if (mode == sortMode) "✓  " else ""
+            menu.menu.add(0, i, i, "$prefix${mode.label}")
+        }
+        menu.setOnMenuItemClickListener { item ->
+            sortMode = SortMode.values()[item.itemId]
+            refreshLibrary(animate = true)
+            true
+        }
+        menu.show()
+    }
+
+    private fun showOverflowMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 1, "Adicionar livro")
+        menu.menu.add(0, 2, 2, "Atualizar biblioteca")
+        menu.menu.add(0, 3, 3, "Verificar atualizações")
+        menu.menu.add(0, 4, 4, "Ajustes")
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> openImporter()
+                2 -> {
+                    if (hasStorageAccess()) runStorageScan() else ensureStorageAccess(force = true)
+                }
+                3 -> checkForUpdates(silent = false)
+                4 -> startActivity(Intent(this, SettingsActivity::class.java))
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun filteredItems(): List<MangaItem> {
+        var items = MangaLibraryStore.all(this)
+        if (searchQuery.isNotBlank()) {
+            items = items.filter { it.title.contains(searchQuery, ignoreCase = true) }
+        }
+        items = when (activeTab) {
+            FilterTab.ALL -> items
+            FilterTab.READING -> items.filter { it.hasProgress && !it.read }
+            FilterTab.TO_READ -> items.filter { !it.hasProgress && !it.read }
+            FilterTab.READ -> items.filter { it.read }
+            FilterTab.FAVORITES -> items.filter { it.favorite }
+        }
+        return when (sortMode) {
+            SortMode.RECENT -> items
+            SortMode.TITLE -> items.sortedBy { it.title.lowercase() }
+            SortMode.PROGRESS -> items.sortedByDescending { progressPercent(it) }
+        }
+    }
+
+    private fun progressPercent(item: MangaItem): Int {
+        if (item.read) return 100
+        if (!item.hasProgress) return 0
+        val total = totalUnits(item)
+        if (total <= 0) return 0
+        return (((item.lastPage + 1) * 100f) / total).toInt().coerceIn(0, 100)
+    }
+
+    private fun totalUnits(item: MangaItem): Int =
+        if (item.contentCount > 0) item.contentCount else item.pageFiles.size
+
+    private fun refreshLibrary(animate: Boolean = false) {
+        if (!::library.isInitialized) return
+        library.removeAllViews()
+        val items = filteredItems()
+
+        if (items.isEmpty()) {
+            val emptyTitle = when {
+                searchQuery.isNotBlank() -> "Nenhum resultado para \"$searchQuery\""
+                activeTab == FilterTab.ALL -> "Sua biblioteca está vazia"
+                activeTab == FilterTab.READING -> "Nenhum livro em leitura"
+                activeTab == FilterTab.TO_READ -> "Nenhum livro na fila"
+                activeTab == FilterTab.READ -> "Nenhum livro concluído ainda"
+                activeTab == FilterTab.FAVORITES -> "Nenhum favorito ainda"
+                else -> "Nada por aqui"
+            }
+            val emptySubtitle = if (activeTab == FilterTab.ALL && searchQuery.isBlank()) {
+                "Toque no botão + para adicionar seus livros EPUB, PDF, CBZ ou CBR."
+            } else {
+                "Seus livros aparecerão aqui automaticamente."
+            }
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(32), dp(72), dp(32), dp(48))
+            }
+            empty.addView(VelmoraUi.text(this, "✦", 36, primary, bold = true).apply { gravity = Gravity.CENTER })
+            empty.addView(
+                VelmoraUi.text(this, emptyTitle, 18, textColor, bold = true, serif = true).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                    setPadding(0, dp(16), 0, dp(8))
+                }
+            )
+            empty.addView(
+                VelmoraUi.text(this, emptySubtitle, 13, muted).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                    setLineSpacing(dp(3).toFloat(), 1f)
+                }
+            )
+            if (activeTab == FilterTab.ALL && searchQuery.isBlank()) {
+                empty.addView(
+                    TextView(this).apply {
+                        text = "+  Adicionar livro"
+                        textSize = 14f
+                        gravity = Gravity.CENTER
+                        setTextColor(onPrimary)
+                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        background = rounded(primary, dp(24))
+                        setPadding(dp(24), dp(13), dp(24), dp(13))
+                        isClickable = true
+                        setOnClickListener {
+                            VelmoraUi.animatePress(this)
+                            openImporter()
+                        }
+                    },
+                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(24) }
+                )
+            }
+            library.addView(empty)
             return
         }
-        buildCoverShelf(items)
-    }
 
-    private fun buildCoverShelf(items: List<MangaItem>) {
-        val columns = if (resources.displayMetrics.widthPixels >= dp(700)) 4 else 3
-        val spacing = dp(10)
-        val availableWidth = resources.displayMetrics.widthPixels - dp(52)
-        val bookWidth = ((availableWidth - spacing * (columns - 1)) / columns).coerceAtLeast(dp(72))
-        items.chunked(columns).forEach { rowItems ->
-            val shelf = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, 0, 0, dp(20))
+        val interpolator = DecelerateInterpolator()
+        items.forEachIndexed { index, item ->
+            val row = buildBookRow(item)
+            if (animate) {
+                row.alpha = 0f
+                row.translationY = dp(12).toFloat()
+                row.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(260)
+                    .setStartDelay((index * 35L).coerceAtMost(280L))
+                    .setInterpolator(interpolator)
+                    .start()
             }
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.BOTTOM
-                setPadding(dp(4), 0, dp(4), 0)
+            library.addView(row)
+            if (index < items.lastIndex) {
+                library.addView(VelmoraUi.divider(this, horizontalMarginDp = 20))
             }
-            rowItems.forEachIndexed { index, item ->
-                row.addView(shelfBook(item, bookWidth), LinearLayout.LayoutParams(bookWidth, -2).apply {
-                    if (index < rowItems.lastIndex) rightMargin = spacing
-                })
-            }
-            shelf.addView(row)
-            shelf.addView(View(this).apply {
-                background = rounded(Color.rgb(74, 57, 43), dp(4))
-                elevation = dp(2).toFloat()
-            }, LinearLayout.LayoutParams(-1, dp(9)).apply {
-                leftMargin = dp(4)
-                rightMargin = dp(4)
-                topMargin = dp(9)
-            })
-            shelf.addView(View(this).apply {
-                setBackgroundColor(Color.rgb(38, 31, 26))
-            }, LinearLayout.LayoutParams(-1, dp(2)))
-            library.addView(shelf)
         }
     }
 
-    private fun shelfBook(item: MangaItem, bookWidth: Int): View {
-        val book = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+    private fun buildBookRow(item: MangaItem): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(14), dp(12), dp(14))
             isClickable = true
             isFocusable = true
             setOnClickListener { animateBookOpen(this, item) }
             setOnLongClickListener { showItemDetails(item); true }
         }
-        val cover = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = rounded(Color.rgb(43, 45, 43), dp(7))
+
+        // Cover thumbnail (portrait 2:3 ratio)
+        val coverFrame = FrameLayout(this).apply {
+            background = rounded(Color.rgb(32, 30, 27), dp(8))
             clipToOutline = true
+        }
+        val coverImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "Capa de ${item.title}"
         }
-        book.addView(cover, LinearLayout.LayoutParams(-1, (bookWidth * 1.45).toInt()))
+        coverFrame.addView(coverImage, FrameLayout.LayoutParams(-1, -1))
+
         if (item.contentType == "epub") {
-            cover.setBackgroundColor(Color.rgb(66, 61, 53))
-            cover.setImageResource(R.drawable.ic_velmora)
-            cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            coverFrame.background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(48, 42, 34), Color.rgb(26, 24, 21))
+            ).apply { cornerRadius = dp(8).toFloat() }
+            coverFrame.addView(
+                VelmoraUi.text(
+                    this,
+                    item.title.take(18).uppercase(),
+                    9,
+                    primary,
+                    bold = true,
+                    serif = true
+                ).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                },
+                FrameLayout.LayoutParams(-1, -1)
+            )
         } else if (item.pageFiles.isNotEmpty()) {
             executor.execute {
                 val bitmap = runCatching {
-                    MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 620)
+                    MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 360)
                 }.getOrNull()
                 runOnUiThread {
-                    if (bitmap != null && cover.parent != null && !isFinishing && !isDestroyed) {
-                        cover.setImageBitmap(bitmap)
+                    if (bitmap != null && coverImage.parent != null && !isFinishing && !isDestroyed) {
+                        coverImage.setImageBitmap(bitmap)
                     }
                 }
             }
         }
-        book.addView(label(item.title, 13, textColor, true).apply {
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(-1, dp(40)).apply { topMargin = dp(8) })
-        val status = if (item.contentType == "epub") "EPUB"
-            else if (item.hasProgress) "${item.lastPage + 1}/${item.pageFiles.size}"
-            else "${item.pageFiles.size} págs."
-        book.addView(label(status, 10, muted, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(2), 0, 0)
-        })
-        return book
-    }
+        row.addView(coverFrame, LinearLayout.LayoutParams(dp(62), dp(90)))
 
-    private fun refreshStats() {
-        statsContainer.removeAllViews()
-        val achievements = AchievementStore.all(this)
-        val unlocked = achievements.count { it.unlocked }
-        val cards = listOf(
-            Triple("TEMPO", ReadingTracker.formatDuration(ReadingTracker.totalTime(this)), "◷"),
-            Triple("ACERVO", MangaLibraryStore.all(this).size.toString(), "▤"),
-            Triple("CONQUISTAS", "$unlocked/${achievements.size}", "✓")
-        )
-        cards.forEachIndexed { index, (title, value, symbol) ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-                background = rounded(Color.rgb(29, 31, 33), dp(16))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { openStats() }
-            }
-            card.addView(label("$symbol  $title", 8, primary, true).apply { letterSpacing = 0.08f })
-            card.addView(label(value, 18, textColor, true).apply { setPadding(0, dp(7), 0, 0) })
-            statsContainer.addView(card, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                if (index < 2) rightMargin = dp(10)
-            })
+        // Book info column
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), 0, dp(8), 0)
         }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(
+            VelmoraUi.text(this, item.title, 16, textColor, bold = true).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        if (item.favorite) {
+            titleRow.addView(VelmoraUi.text(this, " ★", 13, primary, bold = true))
+        }
+        info.addView(titleRow)
+
+        val subtitleText = when (item.contentType) {
+            "epub" -> "Livro digital • EPUB"
+            else -> {
+                val count = totalUnits(item)
+                if (count > 0) "Quadrinho • $count páginas" else "Quadrinho"
+            }
+        }
+        info.addView(
+            VelmoraUi.text(this, subtitleText, 12, muted).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(4), 0, dp(10))
+            }
+        )
+
+        val percent = progressPercent(item)
+        val total = totalUnits(item)
+        val unitLabel = if (item.contentType == "epub") "Capítulo" else "Página"
+
+        if (item.read) {
+            info.addView(VelmoraUi.text(this, "Lido", 12, primary, bold = false))
+        } else if (item.hasProgress) {
+            info.addView(progressBar(percent), LinearLayout.LayoutParams(-1, dp(4)).apply {
+                bottomMargin = dp(6)
+            })
+            val pos = if (total > 0) "$unitLabel ${item.lastPage + 1} de $total" else "$unitLabel ${item.lastPage + 1}"
+            info.addView(VelmoraUi.text(this, "$percent% • $pos", 12, muted))
+        } else {
+            info.addView(VelmoraUi.text(this, "Não lido", 12, muted))
+        }
+
+        row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+
+        // Overflow menu button (⋮)
+        val more = iconButton("⋮", 20, "Opções de ${item.title}") {
+            showBookMenu(it, item)
+        }
+        row.addView(more)
+
+        return row
     }
 
-    private fun openStats() {
-        startActivity(Intent(this, ReadingStatsActivity::class.java))
+    private fun progressBar(percent: Int): View {
+        val track = FrameLayout(this).apply {
+            background = rounded(trackColor, dp(4))
+        }
+        val fill = View(this).apply {
+            background = rounded(primary, dp(4))
+        }
+        track.addView(fill, FrameLayout.LayoutParams(0, -1))
+        track.post {
+            val w = ((track.width * percent.coerceIn(0, 100)) / 100f).toInt()
+            fill.layoutParams = FrameLayout.LayoutParams(w.coerceAtLeast(if (percent > 0) dp(6) else 0), -1)
+        }
+        return track
+    }
+
+    private fun showBookMenu(anchor: View, item: MangaItem) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 1, "Abrir")
+        menu.menu.add(0, 2, 2, if (item.favorite) "Remover dos favoritos" else "Adicionar aos favoritos")
+        menu.menu.add(0, 3, 3, if (item.read) "Marcar como não lido" else "Marcar como lido")
+        menu.menu.add(0, 4, 4, "Detalhes do arquivo")
+        menu.menu.add(0, 5, 5, "Remover da biblioteca")
+        menu.setOnMenuItemClickListener { choice ->
+            when (choice.itemId) {
+                1 -> openReader(item)
+                2 -> {
+                    MangaLibraryStore.toggleFavorite(this, item.id)
+                    refreshLibrary(animate = false)
+                }
+                3 -> {
+                    MangaLibraryStore.setRead(this, item.id, !item.read)
+                    refreshLibrary(animate = false)
+                }
+                4 -> showItemDetails(item)
+                5 -> confirmDelete(item)
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun confirmDelete(item: MangaItem) {
+        AlertDialog.Builder(this)
+            .setTitle("Remover da biblioteca?")
+            .setMessage("Deseja remover \"${item.title}\" do Velmora?")
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Remover") { _, _ ->
+                MangaLibraryStore.delete(this, item.id)
+                refreshLibrary(animate = false)
+            }
+            .show()
     }
 
     private fun animateBookOpen(view: View, item: MangaItem) {
         val enabled = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("book_open_animation", true)
-        if (!enabled) { openReader(item); return }
+        if (!enabled) {
+            openReader(item)
+            return
+        }
         view.animate().cancel()
-        view.cameraDistance = 12000f * resources.displayMetrics.density
-        view.animate().scaleX(1.06f).scaleY(1.04f).translationY(-dp(7).toFloat())
-            .setDuration(100).withEndAction {
-                view.animate().rotationY(-62f).alpha(0.72f).setDuration(170).withEndAction {
-                    openReader(item)
-                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-                }.start()
+        view.animate().scaleX(0.97f).scaleY(0.97f).alpha(0.85f).setDuration(90).withEndAction {
+            view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90).withEndAction {
+                openReader(item)
+                overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
             }.start()
+        }.start()
     }
 
     private fun showItemDetails(item: MangaItem) {
         val message = if (item.sourcePath.isNotBlank()) {
             val source = File(item.sourcePath)
-            "Nome: ${source.name}\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: ${item.pageFiles.size}\n\nCaminho completo:\n${item.sourcePath}"
-        } else "Este título foi importado para o armazenamento privado do Velmora."
+            "Nome: ${source.name}\nFormato: ${source.extension.uppercase().ifBlank { "desconhecido" }}\nPáginas encontradas: ${totalUnits(item)}\n\nCaminho completo:\n${item.sourcePath}"
+        } else {
+            "Este título foi importado para o armazenamento privado do Velmora."
+        }
         val readingTime = ReadingTracker.formatDuration(ReadingTracker.totalForBook(this, item.id))
         AlertDialog.Builder(this)
             .setTitle(if (item.sourcePath.isNotBlank()) "Localização do arquivo" else "Arquivo importado")
@@ -449,8 +765,12 @@ class MainActivity : Activity() {
                 .setMessage("Ative a permissão para o Velmora instalar atualizações baixadas por você. O Android ainda pedirá sua confirmação na instalação.")
                 .setNegativeButton("Agora não", null)
                 .setPositiveButton("Abrir configurações") { _, _ ->
-                    startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:$packageName")))
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
                 }
                 .show()
             return
@@ -470,23 +790,30 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::library.isInitialized) refreshLibrary()
+        if (::library.isInitialized) refreshLibrary(animate = false)
         if (pendingUpdateApk != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            packageManager.canRequestPackageInstalls()) {
+            packageManager.canRequestPackageInstalls()
+        ) {
             installOrRequestPermission()
         }
         if (hasStorageAccess() && !scanInProgress) runStorageScan()
     }
 
-    private var scanInProgress = false
-    private fun hasStorageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-        else ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    private fun hasStorageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 30) {
+        Environment.isExternalStorageManager()
+    } else {
+        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
 
     private fun ensureStorageAccess(force: Boolean = false) {
-        if (hasStorageAccess()) { runStorageScan(); return }
+        if (hasStorageAccess()) {
+            runStorageScan()
+            return
+        }
         if (Build.VERSION.SDK_INT >= 30) {
-            AlertDialog.Builder(this).setTitle("Biblioteca automática")
-                .setMessage("Para localizar publicações em todo o armazenamento, o Android precisa autorizar o acesso a arquivos. O Velmora usará esse acesso para encontrar e ler arquivos compatíveis, sem copiá-los para a biblioteca.")
+            AlertDialog.Builder(this)
+                .setTitle("Biblioteca automática")
+                .setMessage("Para localizar publicações em todo o armazenamento, o Android precisa autorizar o acesso a arquivos. O Velmora usará esse acesso para encontrar e ler arquivos compatíveis, sem copiá-los.")
                 .setNegativeButton("Agora não", null)
                 .setPositiveButton("Continuar") { _, _ ->
                     try {
@@ -513,9 +840,9 @@ class MainActivity : Activity() {
                 scanInProgress = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (::importStatus.isInitialized) importStatus.visibility = View.GONE
-                refreshLibrary()
+                refreshLibrary(animate = false)
                 result.onSuccess { count ->
-                    if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s), sem copiar os arquivos.", Toast.LENGTH_LONG).show()
+                    if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s).", Toast.LENGTH_LONG).show()
                 }.onFailure { error ->
                     Toast.makeText(this, error.message ?: "Não foi possível pesquisar o armazenamento.", Toast.LENGTH_LONG).show()
                 }
@@ -555,7 +882,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (!isFinishing) {
                         importStatus.visibility = View.GONE
-                        refreshLibrary()
+                        refreshLibrary(animate = true)
                         Toast.makeText(this, "${manga.title} adicionado à biblioteca.", Toast.LENGTH_LONG).show()
                     }
                 }
@@ -586,21 +913,53 @@ class MainActivity : Activity() {
             startActivity(Intent(this, ReaderActivity::class.java).putExtra(ReaderActivity.EXTRA_ID, manga.id))
         }
     }
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color); cornerRadius = radius.toFloat()
-    }
-    private fun navItem(symbol: String, title: String, selected: Boolean): View {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        box.addView(label(symbol, 22, if (selected) primary else muted, true).apply { gravity = Gravity.CENTER })
-        box.addView(label(title, 12, if (selected) textColor else muted, selected).apply { gravity = Gravity.CENTER })
+
+    private fun iconButton(symbol: String, sizeSp: Int, description: String, onClick: (View) -> Unit): TextView =
+        TextView(this).apply {
+            text = symbol
+            textSize = sizeSp.toFloat()
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            contentDescription = description
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                VelmoraUi.animatePress(this)
+                onClick(this)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        }
+
+    private fun navItem(symbol: String, title: String, selected: Boolean, onClick: () -> Unit): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                VelmoraUi.animatePress(this)
+                onClick()
+            }
+        }
+        box.addView(VelmoraUi.text(this, symbol, 18, if (selected) primary else muted, bold = selected).apply {
+            gravity = Gravity.CENTER
+        })
+        box.addView(VelmoraUi.text(this, title, 11, if (selected) primary else muted, bold = selected).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, 0)
+        })
         return box
     }
-    private fun label(value: String, size: Int, color: Int, bold: Boolean) = TextView(this).apply {
-        text = value; textSize = size.toFloat(); setTextColor(color)
-        typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
-        includeFontPadding = false
-    }
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_IMPORT = 4102; private const val REQUEST_STORAGE = 4103 }
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = radius.toFloat()
+    }
+
+    private fun dp(value: Int) = VelmoraUi.dp(this, value)
+
+    companion object {
+        private const val REQUEST_IMPORT = 4102
+        private const val REQUEST_STORAGE = 4103
+    }
 }
