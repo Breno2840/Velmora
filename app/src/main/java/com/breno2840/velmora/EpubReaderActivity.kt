@@ -116,8 +116,6 @@ class EpubReaderActivity : Activity() {
             toggleBookmark(chapter)
         }
         topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
-        moreBtn = action("⋮", 20) { showMoreMenu(moreBtn) }
-        topBar.addView(moreBtn, LinearLayout.LayoutParams(dp(40), dp(44)))
         rootLayout.addView(topBar)
 
         web = WebView(this).apply {
@@ -289,7 +287,6 @@ class EpubReaderActivity : Activity() {
             bottomDivider.setBackgroundColor(dividerColor)
             titleView.setTextColor(fgColor)
             backBtn.setTextColor(fgColor)
-            moreBtn.setTextColor(fgColor)
             bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
             counter.setTextColor(mutedColor)
             clockView.setTextColor(mutedColor)
@@ -306,7 +303,21 @@ class EpubReaderActivity : Activity() {
         }
 
         val imgFilter = if (isDark) "filter:brightness(0.9);" else ""
-        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:740px!important;margin:0 auto!important;padding:${dp(16)}px ${dp(22)}px ${dp(36)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;border-radius:8px;margin:12px auto;display:block;${imgFilter}}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;margin-top:0.6em!important;}';})();"
+        val padH = dp(22)
+        val padV = dp(16)
+        val css = "(function(){" +
+            "var s=document.getElementById('velmora-reader-style');" +
+            "if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}" +
+            "var w=window.innerWidth;var h=window.innerHeight;" +
+            "s.textContent='html,body{margin:0!important;padding:0!important;background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;height:'+h+'px!important;overflow:hidden!important;}" +
+            "body{box-sizing:border-box!important;width:'+w+'px!important;padding:${padV}px ${padH}px!important;font-family:serif!important;" +
+            "column-width:'+(w-${padH * 2})+'px!important;column-gap:${padH * 2}px!important;column-fill:auto!important;}" +
+            "p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}" +
+            "img,svg,figure{max-width:100%!important;max-height:'+(h-${padV * 3})+'px!important;height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;${imgFilter}}" +
+            "a{color:${colors.third}!important;}" +
+            "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
+            "setTimeout(function(){window.scrollTo(0,0);},30);" +
+            "})();"
         web.evaluateJavascript(css, null)
         web.setBackgroundColor(bgColor)
     }
