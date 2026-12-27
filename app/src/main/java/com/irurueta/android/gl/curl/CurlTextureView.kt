@@ -749,14 +749,13 @@ class CurlTextureView @JvmOverloads constructor(
      *
      * @param e1 on down touch event that started the scroll or fling gesture.
      */
-    private fun handleFirstScrollEvent(e1: MotionEvent) {
+    private fun handleFirstScrollEvent(e1: MotionEvent, dx: Float = 0f) {
         cancelCurlAnimator()
 
         // Start the fold at the exact position of the first drag event.
-        // Animating from the page edge to the finger over animationDurationTime
-        // made the sheet lag behind the finger and could be interrupted by
-        // ACTION_UP, leaving a visible flash before the settle animation.
-        updateFirstCurlPos(e1.x, e1.y, e1.pressure)
+        // Using the actual swipe direction prevents dragging right from
+        // accidentally starting a forward (right-to-left) curl.
+        updateFirstCurlPos(e1.x, e1.y, e1.pressure, preferredDx = dx)
 
         scrollX = e1.x
         scrollY = e1.y
@@ -780,7 +779,8 @@ class CurlTextureView @JvmOverloads constructor(
         x: Float,
         y: Float,
         pressure: Float = 0.0f,
-        newIndex: Int? = null
+        newIndex: Int? = null,
+        preferredDx: Float = 0f
     ) {
         val curlRenderer = this.curlRenderer ?: return
         val rightRect = curlRenderer.getPageRect(CurlRenderer.PAGE_RIGHT)
@@ -832,16 +832,26 @@ class CurlTextureView @JvmOverloads constructor(
             }
         } else if (viewMode == SHOW_ONE_PAGE) {
             val halfX = (rightRect.right + rightRect.left) / 2.0f
-            if (dragStartPos.x < halfX && currentIndex > 0) {
+            val goPrev = when {
+                preferredDx > 0f -> true
+                preferredDx < 0f -> false
+                else -> dragStartPos.x < halfX
+            }
+            if (goPrev && currentIndex > 0) {
                 dragStartPos.x = rightRect.left
                 startCurl(CURL_LEFT, newIndex)
-            } else if (dragStartPos.x >= halfX
-                && currentIndex < pageProvider.pageCount
-            ) {
+            } else if (!goPrev && currentIndex < pageProvider.pageCount) {
                 dragStartPos.x = rightRect.right
-                if (!allowLastPageCurl
-                    && currentIndex >= pageProvider.pageCount - 1
-                ) {
+                if (!allowLastPageCurl && currentIndex >= pageProvider.pageCount - 1) {
+                    return
+                }
+                startCurl(CURL_RIGHT, newIndex)
+            } else if (dragStartPos.x < halfX && currentIndex > 0) {
+                dragStartPos.x = rightRect.left
+                startCurl(CURL_LEFT, newIndex)
+            } else if (dragStartPos.x >= halfX && currentIndex < pageProvider.pageCount) {
+                dragStartPos.x = rightRect.right
+                if (!allowLastPageCurl && currentIndex >= pageProvider.pageCount - 1) {
                     return
                 }
                 startCurl(CURL_RIGHT, newIndex)
@@ -1038,7 +1048,7 @@ class CurlTextureView @JvmOverloads constructor(
 
                         if (!scrolling) {
                             // this is the first scroll event
-                            handleFirstScrollEvent(e1)
+                            handleFirstScrollEvent(e1, e2.x - e1.x)
                             scrolling = true
                         } else {
                             handleScrollEvent(e2)

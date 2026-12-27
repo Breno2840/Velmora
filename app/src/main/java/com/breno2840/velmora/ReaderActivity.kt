@@ -376,7 +376,18 @@ class ReaderActivity : Activity() {
     }
 
     private fun handlePageTap(x: Float) {
-        toggleBars()
+        val width = curlView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val provider = if (::pageProvider.isInitialized) pageProvider else return
+        val currentDisplay = curlView.currentIndex
+        when {
+            x < width * 0.30f -> {
+                if (currentDisplay > 0) curlView.setCurrentIndex(currentDisplay - 1, true)
+            }
+            x > width * 0.70f -> {
+                if (currentDisplay < provider.pageCount - 1) curlView.setCurrentIndex(currentDisplay + 1, true)
+            }
+            else -> toggleBars()
+        }
     }
 
         private fun showGoToPageDialog() {
