@@ -29,6 +29,7 @@ concurrency:
 
 jobs:
   signed-release:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publish-release]')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
