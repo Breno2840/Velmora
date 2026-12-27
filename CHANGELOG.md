@@ -2,7 +2,7 @@
 - O leitor EPUB passou a reorganizar cada capítulo em colunas horizontais de largura fixa, sem rolagem vertical durante a leitura.
 - As páginas do capítulo são renderizadas em snapshots locais e entregues ao motor OpenGL de virada de folha já utilizado pelo leitor de imagens.
 - A posição da página dentro do capítulo é salva separadamente; o progresso geral continua registrando o capítulo.
-- A paginação é refeita ao alterar fonte, espaçamento ou tema, respeitando as dimensões atuais do leitor.
+- A paginação é refeita ao alterar fonte, espaçamento, tema ou orientação/tamanho da área de leitura; os controles deslizantes só disparam a renderização ao serem soltos para evitar trabalho repetido.
 - A varredura agora registra motivos de falha por arquivo e apresenta detalhes de até oito itens que não puderam ser indexados.
 - A identificação de arquivos compactados passou a verificar a assinatura ZIP, permitindo reconhecer arquivos ZIP nomeados incorretamente com extensão CBR/RAR na varredura, leitura e importação manual.
 - A dependência Junrar 8.1.2 já declara suporte a RAR até a versão 7; a importação do Velmora ainda não solicita senhas, portanto arquivos protegidos continuam sem importação automática. Os motivos retornados pela biblioteca são apresentados no diagnóstico.
