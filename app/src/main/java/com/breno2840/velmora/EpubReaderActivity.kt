@@ -5,7 +5,6 @@ import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.view.MotionEvent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -114,6 +113,8 @@ class EpubReaderActivity : Activity() {
         web = WebView(this).apply {
             setBackgroundColor(Color.rgb(250, 248, 244))
             settings.javaScriptEnabled = true
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.domStorageEnabled = false
@@ -218,10 +219,10 @@ class EpubReaderActivity : Activity() {
                 body {
                   box-sizing: border-box !important;
                   height: 100vh !important; max-width: none !important; width: auto !important;
-                  padding: ${dp(24)}px ${dp(22)}px !important;
+                  padding: 24px 22px !important;
                   font-family: serif !important;
-                  column-width: calc(100vw - ${dp(44)}px) !important;
-                  column-gap: ${dp(44)}px !important;
+                  column-width: calc(100vw - 44px) !important;
+                  column-gap: 44px !important;
                   column-fill: auto !important;
                 }
                 p, div, section, blockquote, li { font-size: inherit !important; line-height: inherit !important; color: inherit !important; }
@@ -290,7 +291,7 @@ class EpubReaderActivity : Activity() {
             return
         }
 
-        web.scrollTo(index * web.width, 0)
+        web.evaluateJavascript("window.scrollTo($index * window.innerWidth, 0)", null)
         web.postDelayed({
             if (generation != paginationGeneration || isFinishing || isDestroyed) return@postDelayed
             try {
