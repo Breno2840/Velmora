@@ -224,25 +224,19 @@ object MangaLibraryStore {
                             } ?: error("Não foi possível abrir o arquivo RAR.")
 
                             onProgress(ImportProgress("Extraindo páginas…"))
-                            Archive(archiveFile).use { rar ->
-                                var header = rar.nextFileHeader()
-                                while (header != null) {
-                                    val entryName = header.fileName ?: ""
-                                    if (!header.isDirectory && !header.isEncrypted &&
-                                        isImage(entryName) && candidates.size < MAX_PAGES) {
-                                        require(header.unpSize <= MAX_FILE_BYTES) {
-                                            "Uma página excede o limite de 40 MB."
-                                        }
-                                        require(totalBytes + header.unpSize <= MAX_IMPORT_BYTES) {
-                                            "O conteúdo extraído ultrapassa o limite de 1 GB."
-                                        }
+                            if (isZipArchive(archiveFile)) {
+                                ZipFile(archiveFile).use { zip ->
+                                    val entries = zip.entries()
+                                    while (entries.hasMoreElements() && candidates.size < MAX_PAGES) {
+                                        val entry = entries.nextElement()
+                                        if (entry.isDirectory || !isImage(entry.name)) continue
                                         val output = File(directory, "tmp_${candidates.size}.img")
-                                        val bytes = rar.getInputStream(header).use { pageInput ->
+                                        val bytes = zip.getInputStream(entry).use { input ->
                                             FileOutputStream(output).use { out ->
                                                 val buffer = ByteArray(32 * 1024)
                                                 var count: Int
                                                 var fileBytes = 0L
-                                                while (pageInput.read(buffer).also { count = it } > 0) {
+                                                while (input.read(buffer).also { count = it } > 0) {
                                                     fileBytes += count
                                                     totalBytes += count
                                                     require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
@@ -253,11 +247,51 @@ object MangaLibraryStore {
                                                 fileBytes
                                             }
                                         }
-                                        if (bytes > 0 && validImage(output)) { candidates.add(entryName to output); onProgress(ImportProgress("Extraindo páginas…", candidates.size)) } else output.delete()
-                                    } else if (header.isEncrypted && isImage(entryName)) {
-                                        error("Este RAR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
+                                        if (bytes > 0 && validImage(output)) {
+                                            candidates.add(entry.name to output)
+                                            onProgress(ImportProgress("Extraindo páginas…", candidates.size))
+                                        } else output.delete()
                                     }
-                                    header = rar.nextFileHeader()
+                                }
+                            } else {
+                                Archive(archiveFile).use { rar ->
+                                    var header = rar.nextFileHeader()
+                                    while (header != null) {
+                                        val entryName = header.fileName ?: ""
+                                        if (!header.isDirectory && !header.isEncrypted &&
+                                            isImage(entryName) && candidates.size < MAX_PAGES) {
+                                            require(header.unpSize <= MAX_FILE_BYTES) {
+                                                "Uma página excede o limite de 40 MB."
+                                            }
+                                            require(totalBytes + header.unpSize <= MAX_IMPORT_BYTES) {
+                                                "O conteúdo extraído ultrapassa o limite de 1 GB."
+                                            }
+                                            val output = File(directory, "tmp_${candidates.size}.img")
+                                            val bytes = rar.getInputStream(header).use { pageInput ->
+                                                FileOutputStream(output).use { out ->
+                                                    val buffer = ByteArray(32 * 1024)
+                                                    var count: Int
+                                                    var fileBytes = 0L
+                                                    while (pageInput.read(buffer).also { count = it } > 0) {
+                                                        fileBytes += count
+                                                        totalBytes += count
+                                                        require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
+                                                            "O conteúdo extraído ultrapassa o limite de importação de 1 GB."
+                                                        }
+                                                        out.write(buffer, 0, count)
+                                                    }
+                                                    fileBytes
+                                                }
+                                            }
+                                            if (bytes > 0 && validImage(output)) {
+                                                candidates.add(entryName to output)
+                                                onProgress(ImportProgress("Extraindo páginas…", candidates.size))
+                                            } else output.delete()
+                                        } else if (header.isEncrypted && isImage(entryName)) {
+                                            error("Este RAR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
+                                        }
+                                        header = rar.nextFileHeader()
+                                    }
                                 }
                             }
                         } finally {
