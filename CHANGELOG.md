@@ -5,7 +5,7 @@
 - A paginação é refeita ao alterar fonte, espaçamento ou tema, respeitando as dimensões atuais do leitor.
 - A varredura agora registra motivos de falha por arquivo e apresenta detalhes de até oito itens que não puderam ser indexados.
 - A identificação de arquivos compactados passou a verificar a assinatura ZIP, permitindo reconhecer arquivos ZIP nomeados incorretamente com extensão CBR/RAR na varredura, leitura e importação manual.
-- Arquivos RAR5, protegidos por senha ou com estruturas não suportadas ainda podem exigir compatibilidade adicional; os motivos retornados pela biblioteca são apresentados no diagnóstico.
+- A dependência Junrar 8.1.2 já declara suporte a RAR até a versão 7; a importação do Velmora ainda não solicita senhas, portanto arquivos protegidos continuam sem importação automática. Os motivos retornados pela biblioteca são apresentados no diagnóstico.
 
 ## Em desenvolvimento — Biblioteca premium e descoberta de arquivos
 - Adicionado um terceiro modo de biblioteca, em lista editorial, com capa à esquerda, metadados e progresso à direita; os modos de capas e lombadas continuam disponíveis.
