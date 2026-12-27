@@ -171,6 +171,11 @@ class SettingsActivity : Activity() {
             topMargin = dp(7)
             bottomMargin = dp(7)
         })
+        styleOption("Lista editorial", "Capas à esquerda, progresso e detalhes à direita.", "list", "☷")
+        options.addView(VelmoraUi.divider(this), LinearLayout.LayoutParams(-1, dp(1)).apply {
+            topMargin = dp(7)
+            bottomMargin = dp(7)
+        })
         styleOption("Lombadas na estante", "Livros lado a lado, como em uma estante física.", "spines", "▥")
     }
 
