@@ -1,3 +1,27 @@
+## Em desenvolvimento — Redesign visual baseado na referência premium
+
+- Reconstruída a tela inicial com fundo preto profundo, identidade tipográfica serifada, cabeçalho compacto e abas de categoria no topo.
+- Substituída a grade pequena de capas por uma estante horizontal com capas maiores, títulos legíveis e progresso individual visível.
+- Redesenhado o cartão de retomada com capa ampliada e indicador de progresso proporcional à leitura.
+- O leitor EPUB agora usa uma superfície em tom de papel, tipografia serifada, margens mais generosas e controles discretos na mesma paleta quente.
+- Adicionada uma barra de progresso integrada ao rodapé do leitor EPUB para avançar diretamente entre páginas.
+- Mantidos os arquivos locais, o progresso salvo, a importação e os modos alternativos de biblioteca.
+
+## Em desenvolvimento — Paginação EPUB e compatibilidade de arquivos
+- O leitor EPUB passou a reorganizar cada capítulo em colunas horizontais de largura fixa, sem rolagem vertical durante a leitura.
+- As páginas do capítulo são renderizadas em snapshots locais e entregues ao motor OpenGL de virada de folha já utilizado pelo leitor de imagens.
+- A posição da página dentro do capítulo é salva separadamente; o progresso geral continua registrando o capítulo.
+- A paginação é refeita ao alterar fonte, espaçamento, tema ou orientação/tamanho da área de leitura; os controles deslizantes só disparam a renderização ao serem soltos para evitar trabalho repetido.
+- A varredura agora registra motivos de falha por arquivo e apresenta detalhes de até oito itens que não puderam ser indexados.
+- A identificação de arquivos compactados passou a verificar a assinatura ZIP, permitindo reconhecer arquivos ZIP nomeados incorretamente com extensão CBR/RAR na varredura, leitura e importação manual.
+- A dependência Junrar 8.1.2 já declara suporte a RAR até a versão 7; a importação do Velmora ainda não solicita senhas, portanto arquivos protegidos continuam sem importação automática. Os motivos retornados pela biblioteca são apresentados no diagnóstico.
+
+## Em desenvolvimento — Biblioteca premium e descoberta de arquivos
+- Adicionado um terceiro modo de biblioteca, em lista editorial, com capa à esquerda, metadados e progresso à direita; os modos de capas e lombadas continuam disponíveis.
+- A varredura automática agora contabiliza EPUBs e arquivos compactados reconhecidos pela extensão, mas que não puderam ser indexados, em vez de ignorá-los silenciosamente.
+- A tela inicial informa quando arquivos EPUB/CBR/CBZ/RAR/ZIP foram encontrados, mas precisam ser importados manualmente.
+- Mantidos os arquivos originais, o armazenamento local e os leitores existentes.
+
 ## 0.1.0-beta47 — Redesign da biblioteca e configurações
 - Substituído o menu de configurações em popup por uma tela própria, com opções visuais claras e preferências persistentes.
 - Reorganizada a página inicial com hierarquia editorial e retomada de leitura somente quando existe progresso.

@@ -30,6 +30,8 @@ data class MangaItem(
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
 
+data class ScanSummary(val added: Int, val rejectedEpub: Int, val rejectedArchives: Int, val failureDetails: List<String> = emptyList())
+
 class DuplicateImportException(val existingTitle: String) : Exception("Este arquivo já está na biblioteca como \"$existingTitle\".")
 
 object MangaLibraryStore {
@@ -41,6 +43,16 @@ object MangaLibraryStore {
     private const val MAX_ARCHIVE_BYTES = 1024L * 1024 * 1024
     private val allowed = setOf("jpg", "jpeg", "png", "webp", "bmp")
     private val archiveExtensions = setOf("cbz", "zip", "cbr", "rar")
+
+    /** Detects ZIP content by signature instead of trusting a possibly wrong extension. */
+    private fun isZipArchive(file: File): Boolean = runCatching {
+        file.inputStream().use { input ->
+            val signature = ByteArray(4)
+            input.read(signature) == 4 && signature[0] == 0x50.toByte() && signature[1] == 0x4B.toByte() &&
+                signature[2] in setOf(0x03.toByte(), 0x05.toByte(), 0x07.toByte()) &&
+                signature[3] in setOf(0x04.toByte(), 0x06.toByte(), 0x08.toByte())
+        }
+    }.getOrDefault(false)
 
     fun all(context: Context): List<MangaItem> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ITEMS, "[]") ?: "[]"
@@ -212,25 +224,19 @@ object MangaLibraryStore {
                             } ?: error("Não foi possível abrir o arquivo RAR.")
 
                             onProgress(ImportProgress("Extraindo páginas…"))
-                            Archive(archiveFile).use { rar ->
-                                var header = rar.nextFileHeader()
-                                while (header != null) {
-                                    val entryName = header.fileName ?: ""
-                                    if (!header.isDirectory && !header.isEncrypted &&
-                                        isImage(entryName) && candidates.size < MAX_PAGES) {
-                                        require(header.unpSize <= MAX_FILE_BYTES) {
-                                            "Uma página excede o limite de 40 MB."
-                                        }
-                                        require(totalBytes + header.unpSize <= MAX_IMPORT_BYTES) {
-                                            "O conteúdo extraído ultrapassa o limite de 1 GB."
-                                        }
+                            if (isZipArchive(archiveFile)) {
+                                ZipFile(archiveFile).use { zip ->
+                                    val entries = zip.entries()
+                                    while (entries.hasMoreElements() && candidates.size < MAX_PAGES) {
+                                        val entry = entries.nextElement()
+                                        if (entry.isDirectory || !isImage(entry.name)) continue
                                         val output = File(directory, "tmp_${candidates.size}.img")
-                                        val bytes = rar.getInputStream(header).use { pageInput ->
+                                        val bytes = zip.getInputStream(entry).use { input ->
                                             FileOutputStream(output).use { out ->
                                                 val buffer = ByteArray(32 * 1024)
                                                 var count: Int
                                                 var fileBytes = 0L
-                                                while (pageInput.read(buffer).also { count = it } > 0) {
+                                                while (input.read(buffer).also { count = it } > 0) {
                                                     fileBytes += count
                                                     totalBytes += count
                                                     require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
@@ -241,11 +247,51 @@ object MangaLibraryStore {
                                                 fileBytes
                                             }
                                         }
-                                        if (bytes > 0 && validImage(output)) { candidates.add(entryName to output); onProgress(ImportProgress("Extraindo páginas…", candidates.size)) } else output.delete()
-                                    } else if (header.isEncrypted && isImage(entryName)) {
-                                        error("Este RAR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
+                                        if (bytes > 0 && validImage(output)) {
+                                            candidates.add(entry.name to output)
+                                            onProgress(ImportProgress("Extraindo páginas…", candidates.size))
+                                        } else output.delete()
                                     }
-                                    header = rar.nextFileHeader()
+                                }
+                            } else {
+                                Archive(archiveFile).use { rar ->
+                                    var header = rar.nextFileHeader()
+                                    while (header != null) {
+                                        val entryName = header.fileName ?: ""
+                                        if (!header.isDirectory && !header.isEncrypted &&
+                                            isImage(entryName) && candidates.size < MAX_PAGES) {
+                                            require(header.unpSize <= MAX_FILE_BYTES) {
+                                                "Uma página excede o limite de 40 MB."
+                                            }
+                                            require(totalBytes + header.unpSize <= MAX_IMPORT_BYTES) {
+                                                "O conteúdo extraído ultrapassa o limite de 1 GB."
+                                            }
+                                            val output = File(directory, "tmp_${candidates.size}.img")
+                                            val bytes = rar.getInputStream(header).use { pageInput ->
+                                                FileOutputStream(output).use { out ->
+                                                    val buffer = ByteArray(32 * 1024)
+                                                    var count: Int
+                                                    var fileBytes = 0L
+                                                    while (pageInput.read(buffer).also { count = it } > 0) {
+                                                        fileBytes += count
+                                                        totalBytes += count
+                                                        require(fileBytes <= MAX_FILE_BYTES && totalBytes <= MAX_IMPORT_BYTES) {
+                                                            "O conteúdo extraído ultrapassa o limite de importação de 1 GB."
+                                                        }
+                                                        out.write(buffer, 0, count)
+                                                    }
+                                                    fileBytes
+                                                }
+                                            }
+                                            if (bytes > 0 && validImage(output)) {
+                                                candidates.add(entryName to output)
+                                                onProgress(ImportProgress("Extraindo páginas…", candidates.size))
+                                            } else output.delete()
+                                        } else if (header.isEncrypted && isImage(entryName)) {
+                                            error("Este RAR contém páginas protegidas por senha. A importação de arquivos com senha ainda não está disponível.")
+                                        }
+                                        header = rar.nextFileHeader()
+                                    }
                                 }
                             }
                         } finally {
@@ -323,12 +369,12 @@ object MangaLibraryStore {
     }
 
 
-    private fun importScannedEpub(context: Context, file: File): MangaItem? {
+    private fun importScannedEpub(context: Context, file: File, onFailure: (String) -> Unit = {}): MangaItem? {
         val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
         val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
         val id = "scan_epub_" + digest.take(12).joinToString("") { "%02x".format(it) }
         if (all(context).any { it.id == id || it.sourcePath == path }) return null
-        if (file.length() > 512L * 1024 * 1024) return null
+        if (file.length() > 512L * 1024 * 1024) { onFailure("arquivo maior que 512 MB"); return null }
         val directory = File(context.filesDir, "library/$id").apply { mkdirs() }
         return try {
             val epubDir = File(directory, "epub").apply { mkdirs() }
@@ -375,13 +421,20 @@ object MangaLibraryStore {
                 sourcePath = path,
                 contentCount = publication.chapters.size
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             directory.deleteRecursively()
+            onFailure(error.message ?: error.javaClass.simpleName)
             null
         }
     }
 
-    fun scanStorage(context: Context): Int {
+    fun scanStorage(context: Context): Int = scanStorageDetailed(context).added
+
+    /**
+     * Scans supported publications and keeps track of files that were recognized
+     * by extension but could not be indexed. The old API remains available.
+     */
+    fun scanStorageDetailed(context: Context): ScanSummary {
         val existing = all(context).toMutableList()
         val knownPaths = existing.map { it.sourcePath }.filter { it.isNotBlank() }.toMutableSet()
         val roots = mutableListOf<File>()
@@ -390,9 +443,14 @@ object MangaLibraryStore {
         File("/storage").listFiles()?.filter {
             it.isDirectory && it.name != "emulated" && it.name != "self"
         }?.forEach { roots.add(it) }
+
         val comparator = com.breno2840.velmora.util.PageNameComparator()
         val visited = HashSet<String>()
         var added = 0
+        var rejectedEpub = 0
+        var rejectedArchives = 0
+        val failureDetails = mutableListOf<String>()
+
         roots.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }.forEach { root ->
             root.walkTopDown().onEnter { dir ->
                 val path = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
@@ -403,18 +461,31 @@ object MangaLibraryStore {
                     visited.add(path)
             }.filter { it.isFile }.forEach fileLoop@{ file ->
                 val ext = file.extension.lowercase()
+                if (ext != "epub" && ext !in archiveExtensions) return@fileLoop
                 val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
-                if (path in knownPaths || !file.canRead()) return@fileLoop
+                if (path in knownPaths) return@fileLoop
+                if (!file.canRead()) {
+                    if (ext == "epub") rejectedEpub++ else rejectedArchives++
+                    if (failureDetails.size < 20) failureDetails.add("${file.name}: sem permissão de leitura")
+                    return@fileLoop
+                }
+
                 if (ext == "epub") {
-                    val item = importScannedEpub(context, file) ?: return@fileLoop
+                    var epubFailure: String? = null
+                    val item = importScannedEpub(context, file) { epubFailure = it }
+                    if (item == null) {
+                        rejectedEpub++
+                        if (failureDetails.size < 20) failureDetails.add("${file.name}: ${epubFailure ?: "estrutura EPUB inválida ou limite excedido"}")
+                        return@fileLoop
+                    }
                     existing.add(item)
                     knownPaths.add(path)
                     added++
                     return@fileLoop
                 }
-                if (ext !in archiveExtensions) return@fileLoop
+
                 try {
-                    val names = if (ext == "cbz" || ext == "zip") {
+                    val names = if (isZipArchive(file)) {
                         ZipFile(file).use { zip ->
                             zip.entries().asSequence().filter { !it.isDirectory && isImage(it.name) }
                                 .map { it.name }.toList().sortedWith(comparator)
@@ -431,21 +502,28 @@ object MangaLibraryStore {
                             found.sortedWith(comparator)
                         }
                     }
-                    if (names.isEmpty()) return@fileLoop
+                    if (names.isEmpty()) {
+                        rejectedArchives++
+                        return@fileLoop
+                    }
                     val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
                     val id = "scan_" + digest.take(12).joinToString("") { "%02x".format(it) }
                     if (existing.any { it.id == id }) return@fileLoop
-                    existing.add(MangaItem(id, file.nameWithoutExtension.ifBlank { "Publicação" },
-                        names, contentType = "archive", sourcePath = path, contentCount = names.size))
+                    existing.add(MangaItem(
+                        id, file.nameWithoutExtension.ifBlank { "Publicação" },
+                        names, contentType = "archive", sourcePath = path, contentCount = names.size
+                    ))
                     knownPaths.add(path)
                     added++
-                } catch (_: Exception) {
-                    // Arquivos incompletos, criptografados ou incompatíveis são ignorados.
+                } catch (error: Exception) {
+                    // Keep scanning other files, but preserve the reason for the diagnostic screen.
+                    rejectedArchives++
+                    if (failureDetails.size < 20) failureDetails.add("${file.name}: ${error.message ?: error.javaClass.simpleName}")
                 }
             }
         }
         if (added > 0) save(context, existing)
-        return added
+        return ScanSummary(added, rejectedEpub, rejectedArchives, failureDetails)
     }
 
     fun loadPageBitmap(context: Context, item: MangaItem, index: Int, maxDimension: Int): android.graphics.Bitmap? {
@@ -460,7 +538,7 @@ object MangaLibraryStore {
                 .take(16).joinToString("") { "%02x".format(it) }
             File(cacheDir, "$key.img").also { cached ->
                 if (!cached.isFile || cached.length() == 0L) {
-                    val input = if (archive.extension.lowercase() in setOf("cbz", "zip")) {
+                    val input = if (isZipArchive(archive)) {
                         val zip = ZipFile(archive)
                         val entry = zip.getEntry(entryName) ?: run { zip.close(); return null }
                         zip.getInputStream(entry).also { stream ->

@@ -10,7 +10,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateDecelerateInterpolator
+import com.irurueta.android.gl.curl.CurlTextureView
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -34,9 +34,18 @@ import com.breno2840.velmora.epub.EpubPublication
 class EpubReaderActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var pageContainer: FrameLayout
+    private lateinit var curlView: CurlTextureView
+    private var pageProvider: EpubPageProvider? = null
+    private var chapterPages: List<java.io.File> = emptyList()
+    private var currentPage = 0
+    private var paginationGeneration = 0
+    private var chapterReady = false
+    private var lastLayoutWidth = 0
+    private var lastLayoutHeight = 0
     private lateinit var publication: EpubPublication
     private lateinit var bookId: String
     private lateinit var counter: TextView
+    private lateinit var pageSeekBar: SeekBar
     private var chapter = 0
     private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
@@ -44,7 +53,6 @@ class EpubReaderActivity : Activity() {
     private var pageAnimation = true
     private var pageTurnInProgress = false
     private var keepScreenOn = false
-    private var pendingScrollPosition = 0f
     private val prefs by lazy { getSharedPreferences("velmora_epub_$bookId", MODE_PRIVATE) }
     private val globalPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
@@ -80,25 +88,27 @@ class EpubReaderActivity : Activity() {
             globalPrefs.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
         )
         applyKeepScreenOn()
-        window.statusBarColor = Color.rgb(20, 20, 20)
-        window.navigationBarColor = Color.rgb(20, 20, 20)
+        window.statusBarColor = Color.rgb(240, 233, 220)
+        window.navigationBarColor = Color.rgb(232, 223, 205)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(20, 20, 20))
+            setBackgroundColor(Color.rgb(240, 233, 220))
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(28, 28, 28))
+            setBackgroundColor(Color.rgb(232, 223, 205))
         }
         top.addView(action("‹", 30) { finish() }, LinearLayout.LayoutParams(dp(42), dp(48)))
         top.addView(TextView(this).apply {
             text = item.title
             textSize = 14f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(62, 53, 42))
+            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL)
+            textSize = 16f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -107,8 +117,10 @@ class EpubReaderActivity : Activity() {
         root.addView(top)
 
         web = WebView(this).apply {
-            setBackgroundColor(Color.rgb(250, 248, 244))
-            settings.javaScriptEnabled = false
+            setBackgroundColor(Color.rgb(244, 238, 221))
+            settings.javaScriptEnabled = true
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.domStorageEnabled = false
@@ -116,35 +128,91 @@ class EpubReaderActivity : Activity() {
             settings.displayZoomControls = false
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    applyReadingStyle()
+                    chapterReady = true
+                    applyReadingStyle { generateChapterPages() }
                     updateCounter()
-                    restoreScrollPosition()
                 }
-            }
-            setOnScrollChangeListener { view, _, scrollY, _, _ ->
-                saveScrollPosition(view as WebView, scrollY)
             }
         }
         pageContainer = FrameLayout(this)
         pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
+        curlView = CurlTextureView(this).apply {
+            maxCurlSplitsInMesh = 64
+            drawShadowInMesh = true
+            shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.34f)
+            shadowOuterColorInMesh = floatArrayOf(0f, 0f, 0f, 0f)
+            colorFactorOffsetInMesh = 0.24f
+            animationDurationTime = 300
+            pageJumpDurationTime = 350L
+            allowLastPageCurl = false
+            setBackgroundColor(Color.TRANSPARENT)
+            visibility = View.GONE
+        }
+        pageContainer.addView(curlView, FrameLayout.LayoutParams(-1, -1))
+        pageContainer.addOnLayoutChangeListener { _, left, topEdge, right, bottomEdge, _, _, _, _ ->
+            val width = right - left
+            val height = bottomEdge - topEdge
+            if (chapterReady && width > 0 && height > 0 &&
+                (width != lastLayoutWidth || height != lastLayoutHeight)) {
+                lastLayoutWidth = width
+                lastLayoutHeight = height
+                web.visibility = View.VISIBLE
+                curlView.visibility = View.GONE
+                applyReadingStyle { generateChapterPages() }
+            }
+        }
+        curlView.currentIndexChangedListener = object : CurlTextureView.CurrentIndexChangedListener {
+            override fun onCurrentIndexChanged(view: CurlTextureView, currentIndex: Int) {
+                if (currentIndex !in chapterPages.indices) return
+                this@EpubReaderActivity.currentPage = currentIndex
+                prefs.edit().putInt("page_$chapter", currentIndex).apply()
+                MangaLibraryStore.updateProgress(this@EpubReaderActivity, bookId, chapter)
+                ReadingTracker.recordPageTurn(this@EpubReaderActivity, bookId)
+                updateCounter()
+            }
+        }
         root.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(3), dp(16), dp(7))
+            setBackgroundColor(Color.rgb(232, 223, 205))
+        }
+        pageSeekBar = SeekBar(this).apply {
+            max = 0
+            progress = 0
+            progressTintList = ColorStateList.valueOf(Color.rgb(151, 112, 67))
+            progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(197, 184, 161))
+            thumbTintList = ColorStateList.valueOf(Color.rgb(111, 82, 49))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) = Unit
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    if (chapterPages.isNotEmpty()) {
+                        currentPage = seekBar.progress.coerceIn(chapterPages.indices)
+                        curlView.setSmoothCurrentIndex(currentPage)
+                        updateCounter()
+                    }
+                }
+            })
+        }
+        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(25)))
+        val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            setBackgroundColor(Color.rgb(28, 28, 28))
         }
-        bottom.addView(action("‹", 28) { move(-1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
+        controls.addView(action("‹", 28) { move(-1) }, LinearLayout.LayoutParams(dp(48), dp(42)))
         counter = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
+            textSize = 11f
+            setTextColor(Color.rgb(91, 78, 60))
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        bottom.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
-        bottom.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
+        controls.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        bottom.addView(controls, LinearLayout.LayoutParams(-1, dp(42)))
         root.addView(bottom)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -159,85 +227,157 @@ class EpubReaderActivity : Activity() {
     private fun loadChapter() {
         if (!::publication.isInitialized || publication.chapters.isEmpty()) return
         chapter = chapter.coerceIn(0, publication.chapters.lastIndex)
-        pendingScrollPosition = prefs.getFloat("scroll_$chapter", 0f)
+        chapterReady = false
+        currentPage = prefs.getInt("page_$chapter", 0).coerceAtLeast(0)
+        pageProvider = null
+        chapterPages = emptyList()
+        curlView.pageProvider = null
+        curlView.visibility = View.GONE
+        web.visibility = View.VISIBLE
+        web.scrollTo(0, 0)
         val file = publication.chapters[chapter].file
         web.loadUrl(android.net.Uri.fromFile(file).toString())
         MangaLibraryStore.updateProgress(this, bookId, chapter)
         updateCounter()
     }
 
-    private fun applyReadingStyle() {
+    private fun applyReadingStyle(onApplied: (() -> Unit)? = null) {
         if (!::web.isInitialized) return
         val colors = when (theme) {
             1 -> Triple("#202124", "#e8e6e3", "#c7b59b")
-            2 -> Triple("#f3e8d0", "#453a2c", "#8a6545")
-            else -> Triple("#faf8f4", "#292724", "#8b6d50")
+            2 -> Triple("#e8dcc5", "#514332", "#9a754b")
+            else -> Triple("#f4eedd", "#3a3329", "#8d6a43")
         }
-        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:760px!important;margin:0 auto!important;padding:${dp(24)}px ${dp(22)}px ${dp(48)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;}';})();"
-        web.evaluateJavascript(css, null)
-        web.setBackgroundColor(Color.parseColor(colors.first))
+        val css = """
+            (function() {
+              var s = document.getElementById('velmora-reader-style');
+              if (!s) { s = document.createElement('style'); s.id = 'velmora-reader-style'; document.head.appendChild(s); }
+              s.textContent = `
+                html, body {
+                  height: 100% !important; min-height: 100% !important;
+                  overflow-x: auto !important; overflow-y: hidden !important;
+                  background: ${colors.first} !important; color: ${colors.second} !important;
+                  margin: 0 !important; padding: 0 !important;
+                  font-size: ${fontSize}px !important; line-height: ${lineHeight} !important;
+                }
+                body {
+                  box-sizing: border-box !important;
+                  height: 100vh !important; max-width: none !important; width: auto !important;
+                  padding: 32px 30px !important;
+                  font-family: Georgia, "Times New Roman", serif !important;
+                  column-width: calc(100vw - 60px) !important;
+                  column-gap: 60px !important;
+                  column-fill: auto !important;
+                }
+                p, div, section, blockquote, li { font-size: inherit !important; line-height: inherit !important; color: inherit !important; }
+                img, svg { max-width: 100% !important; max-height: 82vh !important; object-fit: contain !important; }
+                a { color: ${colors.third} !important; }
+                h1, h2, h3, h4 { line-height: 1.3 !important; color: inherit !important; break-after: avoid !important; }
+                p { orphans: 2 !important; widows: 2 !important; }
+              `;
+              window.scrollTo(0, 0);
+              return true;
+            })();
+        """.trimIndent()
+        web.evaluateJavascript(css) {
+            web.setBackgroundColor(Color.parseColor(colors.first))
+            onApplied?.invoke()
+        }
+    }
+
+    /**
+     * Reflows the current XHTML into fixed-width CSS columns, then snapshots
+     * each column to disk. The OpenGL page-curl engine consumes these snapshots
+     * as ordinary pages, so no vertical scroll is exposed during reading.
+     */
+    private fun generateChapterPages() {
+        if (isFinishing || isDestroyed || web.width <= 0 || web.height <= 0) return
+        web.visibility = View.VISIBLE
+        curlView.visibility = View.GONE
+        lastLayoutWidth = pageContainer.width
+        lastLayoutHeight = pageContainer.height
+        val generation = ++paginationGeneration
+        web.evaluateJavascript(
+            "(function(){return Math.max(1, Math.ceil(document.documentElement.scrollWidth / Math.max(1, window.innerWidth)));})()"
+        ) { result ->
+            if (generation != paginationGeneration || isFinishing || isDestroyed) return@evaluateJavascript
+            val count = result?.trim('"')?.toIntOrNull()?.coerceIn(1, 2000) ?: 1
+            val key = "${chapter}-${fontSize}-${theme}-${(lineHeight * 100).toInt()}-${web.width}x${web.height}"
+            val directory = java.io.File(cacheDir, "epub-pages/$bookId/$key").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            val output = ArrayList<java.io.File>(count)
+            captureChapterPage(generation, 0, count, directory, output)
+        }
+    }
+
+    private fun captureChapterPage(
+        generation: Int,
+        index: Int,
+        count: Int,
+        directory: java.io.File,
+        output: MutableList<java.io.File>
+    ) {
+        if (generation != paginationGeneration || isFinishing || isDestroyed) return
+        if (index >= count) {
+            if (output.isEmpty()) {
+                Toast.makeText(this, "Não foi possível paginar este capítulo.", Toast.LENGTH_LONG).show()
+                return
+            }
+            chapterPages = output
+            pageProvider = EpubPageProvider(output, when (theme) {
+                1 -> Color.rgb(32, 33, 36)
+                2 -> Color.rgb(232, 220, 197)
+                else -> Color.rgb(244, 238, 221)
+            })
+            curlView.pageProvider = pageProvider
+            currentPage = currentPage.coerceIn(0, output.lastIndex)
+            curlView.setCurrentIndex(currentPage)
+            curlView.visibility = View.VISIBLE
+            web.visibility = View.INVISIBLE
+            updateCounter()
+            return
+        }
+
+        web.evaluateJavascript("window.scrollTo($index * window.innerWidth, 0)", null)
+        web.postDelayed({
+            if (generation != paginationGeneration || isFinishing || isDestroyed) return@postDelayed
+            try {
+                val bitmap = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
+                web.draw(Canvas(bitmap))
+                val file = java.io.File(directory, "page_%04d.jpg".format(index + 1))
+                java.io.FileOutputStream(file).use { stream ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream)
+                }
+                bitmap.recycle()
+                if (file.length() > 0L) output.add(file)
+            } catch (_: Exception) {
+                // Skip only the failed snapshot; other pages remain readable.
+            }
+            captureChapterPage(generation, index + 1, count, directory, output)
+        }, 45L)
     }
 
     private fun move(delta: Int) {
-        val next = chapter + delta
-        if (next !in publication.chapters.indices || pageTurnInProgress) return
-        if (!pageAnimation || !::web.isInitialized || web.width <= 0 || web.height <= 0) {
-            chapter = next
-            ReadingTracker.recordPageTurn(this, bookId)
-            loadChapter()
+        if (pageTurnInProgress || chapterPages.isEmpty()) return
+        val target = currentPage + delta
+        if (target in chapterPages.indices) {
+            if (pageAnimation) curlView.setSmoothCurrentIndex(target)
+            else {
+                currentPage = target
+                curlView.setCurrentIndex(target)
+                prefs.edit().putInt("page_$chapter", target).apply()
+                updateCounter()
+            }
             return
         }
-        val snapshot = capturePage() ?: run {
-            chapter = next
-            ReadingTracker.recordPageTurn(this, bookId)
-            loadChapter()
-            return
-        }
-        pageTurnInProgress = true
-        val direction = if (delta > 0) 1 else -1
-        chapter = next
+        val nextChapter = chapter + delta
+        if (nextChapter !in publication.chapters.indices) return
+        chapter = nextChapter
+        currentPage = if (delta > 0) 0 else prefs.getInt("page_$chapter", 0).coerceAtLeast(0)
         ReadingTracker.recordPageTurn(this, bookId)
         loadChapter()
-        val page = ImageView(this).apply {
-            setImageBitmap(snapshot)
-            scaleType = ImageView.ScaleType.FIT_XY
-            elevation = dp(4).toFloat()
-        }
-        pageContainer.addView(page, FrameLayout.LayoutParams(-1, -1))
-        page.post {
-            if (isFinishing || isDestroyed) {
-                pageContainer.removeView(page)
-                snapshot.recycle()
-                pageTurnInProgress = false
-                return@post
-            }
-            page.pivotX = if (direction > 0) 0f else page.width.toFloat()
-            page.pivotY = page.height / 2f
-            page.cameraDistance = 12000f * resources.displayMetrics.density
-            page.animate()
-                .rotationY(if (direction > 0) -180f else 180f)
-                .alpha(0f)
-                .setDuration(420L)
-                .setInterpolator(AccelerateDecelerateInterpolator())
-                .withEndAction {
-                    pageContainer.removeView(page)
-                    page.setImageBitmap(null)
-                    snapshot.recycle()
-                    pageTurnInProgress = false
-                }
-                .start()
-        }
-    }
-
-    private fun capturePage(): Bitmap? {
-        if (web.width <= 0 || web.height <= 0) return null
-        return try {
-            val bitmap = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
-            web.draw(Canvas(bitmap))
-            bitmap
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun showContents() {
@@ -246,6 +386,7 @@ class EpubReaderActivity : Activity() {
                 "${index + 1}. ${item.title}"
             }.toTypedArray(), chapter) { dialog, which ->
                 chapter = which
+                currentPage = 0
                 ReadingTracker.recordPageTurn(this, bookId)
                 loadChapter()
                 dialog.dismiss()
@@ -282,11 +423,12 @@ class EpubReaderActivity : Activity() {
                     fontSize = progress + 12
                     fontLabel.text = "Tamanho da fonte: $fontSize"
                     prefs.edit().putInt("font_size", fontSize).apply()
-                    applyReadingStyle()
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    applyReadingStyle { generateChapterPages() }
+                }
             })
         }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
 
@@ -305,7 +447,7 @@ class EpubReaderActivity : Activity() {
                 else -> 0
             }
             prefs.edit().putInt("theme", theme).apply()
-            applyReadingStyle()
+            applyReadingStyle { generateChapterPages() }
         }
         content.addView(themes, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
@@ -327,11 +469,12 @@ class EpubReaderActivity : Activity() {
                     lineHeight = (130 + progress) / 100f
                     spacingLabel.text = "Altura da linha: ${(lineHeight * 100).toInt()}%"
                     prefs.edit().putFloat("line_height", lineHeight).apply()
-                    applyReadingStyle()
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    applyReadingStyle { generateChapterPages() }
+                }
             })
         }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
 
@@ -379,24 +522,14 @@ class EpubReaderActivity : Activity() {
         )
     }
 
-    private fun restoreScrollPosition() {
-        web.postDelayed({
-            val maximum = (web.contentHeight - web.height).coerceAtLeast(0)
-            if (maximum > 0 && pendingScrollPosition > 0f) {
-                web.scrollTo(0, (maximum * pendingScrollPosition).toInt())
-            }
-        }, 120L)
-    }
-
-    private fun saveScrollPosition(view: WebView, scrollY: Int) {
-        val maximum = (view.contentHeight - view.height).coerceAtLeast(0)
-        if (maximum <= 0) return
-        prefs.edit().putFloat("scroll_$chapter", (scrollY.toFloat() / maximum).coerceIn(0f, 1f)).apply()
-    }
-
     private fun updateCounter() {
         if (::counter.isInitialized && ::publication.isInitialized) {
-            counter.text = "${chapter + 1} / ${publication.chapters.size}  •  ${publication.chapters[chapter].title}"
+            val pageText = if (chapterPages.isEmpty()) "Preparando páginas…" else "${currentPage + 1} / ${chapterPages.size}"
+            counter.text = "${chapter + 1} / ${publication.chapters.size}  ·  $pageText"
+            if (::pageSeekBar.isInitialized && chapterPages.isNotEmpty()) {
+                pageSeekBar.max = (chapterPages.size - 1).coerceAtLeast(0)
+                pageSeekBar.progress = currentPage.coerceIn(0, pageSeekBar.max)
+            }
         }
     }
 
@@ -439,7 +572,7 @@ class EpubReaderActivity : Activity() {
         text = label
         textSize = size.toFloat()
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
+        setTextColor(Color.rgb(75, 63, 47))
         setOnClickListener { click() }
     }
 
@@ -457,6 +590,8 @@ class EpubReaderActivity : Activity() {
 
     override fun onDestroy() {
         if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
+        paginationGeneration++
+        pageProvider = null
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }

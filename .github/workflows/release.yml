@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/premium-library-and-scan-reliability
     paths:
       - "app/**"
       - "*.gradle"
@@ -28,6 +29,8 @@ concurrency:
 
 jobs:
   signed-release:
+    # Feature-branch releases run only when explicitly requested in the final commit message.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publish-release]')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -137,7 +140,7 @@ jobs:
         with:
           name: Velmora ${{ steps.version.outputs.tag }}
           tag_name: ${{ steps.version.outputs.tag }}
-          target_commitish: main
+          target_commitish: ${{ github.ref_name }}
           generate_release_notes: true
           prerelease: true
           token: ${{ secrets.GH_RELEASE_TOKEN }}
