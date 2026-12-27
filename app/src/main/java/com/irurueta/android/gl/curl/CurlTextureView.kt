@@ -1000,13 +1000,29 @@ class CurlTextureView @JvmOverloads constructor(
                     ): Boolean {
                         cancelCurlAnimator()
                         val handled = handleScroll(e1, e2)
-                        // Fast swipes may have no intermediate MOVE after touch slop.
-                        // Use the release velocity to commit the page turn reliably.
-                        if (curlState != CURL_NONE && kotlin.math.abs(velocityX) >= MIN_FLING_VELOCITY) {
-                            handleScrollEvent(e2)
-                            val target = if (velocityX < 0f) SET_CURL_TO_LEFT else SET_CURL_TO_RIGHT
-                            updateLastCurlPos(e2.x, e2.y, e2.pressure, null, target)
-                            flingHandled = true
+
+                        // A very short fling can reach onFling before a usable
+                        // scroll sequence has created a curl. Start from the
+                        // correct page side based on the fling direction.
+                        if (kotlin.math.abs(velocityX) >= MIN_FLING_VELOCITY) {
+                            if (curlState == CURL_NONE) {
+                                val startX = if (velocityX < 0f) width * 0.75f else width * 0.25f
+                                updateFirstCurlPos(startX, e2.y, e2.pressure)
+                            }
+
+                            if (curlState != CURL_NONE) {
+                                handleScrollEvent(e2)
+
+                                // Only force completion when the fling direction
+                                // matches the page currently being curled.
+                                val target = when {
+                                    velocityX < 0f && curlState == CURL_RIGHT -> SET_CURL_TO_LEFT
+                                    velocityX > 0f && curlState == CURL_LEFT -> SET_CURL_TO_RIGHT
+                                    else -> null
+                                }
+                                updateLastCurlPos(e2.x, e2.y, e2.pressure, null, target)
+                                flingHandled = true
+                            }
                         }
                         return handled
                     }
