@@ -30,6 +30,8 @@ data class MangaItem(
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
 
+data class ScanSummary(val added: Int, val rejectedEpub: Int, val rejectedArchives: Int)
+
 class DuplicateImportException(val existingTitle: String) : Exception("Este arquivo já está na biblioteca como \"$existingTitle\".")
 
 object MangaLibraryStore {
@@ -381,7 +383,13 @@ object MangaLibraryStore {
         }
     }
 
-    fun scanStorage(context: Context): Int {
+    fun scanStorage(context: Context): Int = scanStorageDetailed(context).added
+
+    /**
+     * Scans supported publications and keeps track of files that were recognized
+     * by extension but could not be indexed. The old API remains available.
+     */
+    fun scanStorageDetailed(context: Context): ScanSummary {
         val existing = all(context).toMutableList()
         val knownPaths = existing.map { it.sourcePath }.filter { it.isNotBlank() }.toMutableSet()
         val roots = mutableListOf<File>()
@@ -390,9 +398,13 @@ object MangaLibraryStore {
         File("/storage").listFiles()?.filter {
             it.isDirectory && it.name != "emulated" && it.name != "self"
         }?.forEach { roots.add(it) }
+
         val comparator = com.breno2840.velmora.util.PageNameComparator()
         val visited = HashSet<String>()
         var added = 0
+        var rejectedEpub = 0
+        var rejectedArchives = 0
+
         roots.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }.forEach { root ->
             root.walkTopDown().onEnter { dir ->
                 val path = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
@@ -403,16 +415,26 @@ object MangaLibraryStore {
                     visited.add(path)
             }.filter { it.isFile }.forEach fileLoop@{ file ->
                 val ext = file.extension.lowercase()
+                if (ext != "epub" && ext !in archiveExtensions) return@fileLoop
                 val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
-                if (path in knownPaths || !file.canRead()) return@fileLoop
+                if (path in knownPaths) return@fileLoop
+                if (!file.canRead()) {
+                    if (ext == "epub") rejectedEpub++ else rejectedArchives++
+                    return@fileLoop
+                }
+
                 if (ext == "epub") {
-                    val item = importScannedEpub(context, file) ?: return@fileLoop
+                    val item = importScannedEpub(context, file)
+                    if (item == null) {
+                        rejectedEpub++
+                        return@fileLoop
+                    }
                     existing.add(item)
                     knownPaths.add(path)
                     added++
                     return@fileLoop
                 }
-                if (ext !in archiveExtensions) return@fileLoop
+
                 try {
                     val names = if (ext == "cbz" || ext == "zip") {
                         ZipFile(file).use { zip ->
@@ -431,21 +453,27 @@ object MangaLibraryStore {
                             found.sortedWith(comparator)
                         }
                     }
-                    if (names.isEmpty()) return@fileLoop
+                    if (names.isEmpty()) {
+                        rejectedArchives++
+                        return@fileLoop
+                    }
                     val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
                     val id = "scan_" + digest.take(12).joinToString("") { "%02x".format(it) }
                     if (existing.any { it.id == id }) return@fileLoop
-                    existing.add(MangaItem(id, file.nameWithoutExtension.ifBlank { "Publicação" },
-                        names, contentType = "archive", sourcePath = path, contentCount = names.size))
+                    existing.add(MangaItem(
+                        id, file.nameWithoutExtension.ifBlank { "Publicação" },
+                        names, contentType = "archive", sourcePath = path, contentCount = names.size
+                    ))
                     knownPaths.add(path)
                     added++
                 } catch (_: Exception) {
-                    // Arquivos incompletos, criptografados ou incompatíveis são ignorados.
+                    // Keep scanning other files, but report this archive to the UI.
+                    rejectedArchives++
                 }
             }
         }
         if (added > 0) save(context, existing)
-        return added
+        return ScanSummary(added, rejectedEpub, rejectedArchives)
     }
 
     fun loadPageBitmap(context: Context, item: MangaItem, index: Int, maxDimension: Int): android.graphics.Bitmap? {
