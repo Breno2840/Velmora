@@ -39,6 +39,9 @@ class EpubReaderActivity : Activity() {
     private var chapterPages: List<java.io.File> = emptyList()
     private var currentPage = 0
     private var paginationGeneration = 0
+    private var chapterReady = false
+    private var lastLayoutWidth = 0
+    private var lastLayoutHeight = 0
     private lateinit var publication: EpubPublication
     private lateinit var bookId: String
     private lateinit var counter: TextView
@@ -122,6 +125,7 @@ class EpubReaderActivity : Activity() {
             settings.displayZoomControls = false
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
+                    chapterReady = true
                     applyReadingStyle { generateChapterPages() }
                     updateCounter()
                 }
@@ -142,6 +146,18 @@ class EpubReaderActivity : Activity() {
             visibility = View.GONE
         }
         pageContainer.addView(curlView, FrameLayout.LayoutParams(-1, -1))
+        pageContainer.addOnLayoutChangeListener { _, left, topEdge, right, bottomEdge, _, _, _, _ ->
+            val width = right - left
+            val height = bottomEdge - topEdge
+            if (chapterReady && width > 0 && height > 0 &&
+                (width != lastLayoutWidth || height != lastLayoutHeight)) {
+                lastLayoutWidth = width
+                lastLayoutHeight = height
+                web.visibility = View.VISIBLE
+                curlView.visibility = View.GONE
+                applyReadingStyle { generateChapterPages() }
+            }
+        }
         curlView.currentIndexChangedListener = object : CurlTextureView.CurrentIndexChangedListener {
             override fun onCurrentIndexChanged(view: CurlTextureView, currentIndex: Int) {
                 if (currentIndex !in chapterPages.indices) return
@@ -184,6 +200,7 @@ class EpubReaderActivity : Activity() {
     private fun loadChapter() {
         if (!::publication.isInitialized || publication.chapters.isEmpty()) return
         chapter = chapter.coerceIn(0, publication.chapters.lastIndex)
+        chapterReady = false
         currentPage = prefs.getInt("page_$chapter", 0).coerceAtLeast(0)
         pageProvider = null
         chapterPages = emptyList()
@@ -248,6 +265,10 @@ class EpubReaderActivity : Activity() {
      */
     private fun generateChapterPages() {
         if (isFinishing || isDestroyed || web.width <= 0 || web.height <= 0) return
+        web.visibility = View.VISIBLE
+        curlView.visibility = View.GONE
+        lastLayoutWidth = pageContainer.width
+        lastLayoutHeight = pageContainer.height
         val generation = ++paginationGeneration
         web.evaluateJavascript(
             "(function(){return Math.max(1, Math.ceil(document.documentElement.scrollWidth / Math.max(1, window.innerWidth)));})()"
@@ -284,7 +305,8 @@ class EpubReaderActivity : Activity() {
                 else -> Color.rgb(250, 248, 244)
             })
             curlView.pageProvider = pageProvider
-            curlView.setCurrentIndex(currentPage.coerceIn(0, output.lastIndex))
+            currentPage = currentPage.coerceIn(0, output.lastIndex)
+            curlView.setCurrentIndex(currentPage)
             curlView.visibility = View.VISIBLE
             web.visibility = View.INVISIBLE
             updateCounter()
