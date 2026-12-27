@@ -221,7 +221,93 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (style == "list") {
+            buildListShelf(items)
+            return
+        }
         buildCoverShelf(items)
+    }
+
+    private fun buildListShelf(items: List<MangaItem>) {
+        items.forEach { item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(11), dp(8), dp(11))
+                background = rounded(Color.rgb(25, 27, 29), dp(14))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { animateBookOpen(this, item) }
+                setOnLongClickListener { showItemDetails(item); true }
+            }
+            val cover = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = rounded(Color.rgb(48, 46, 40), dp(6))
+                clipToOutline = true
+                contentDescription = "Capa de \${item.title}"
+            }
+            row.addView(cover, LinearLayout.LayoutParams(dp(70), dp(100)))
+            if (item.contentType == "epub") {
+                cover.setImageResource(R.drawable.ic_velmora)
+                cover.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            } else {
+                executor.execute {
+                    val bitmap = runCatching {
+                        MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 500)
+                    }.getOrNull()
+                    runOnUiThread {
+                        if (bitmap != null && cover.parent != null && !isFinishing && !isDestroyed) {
+                            cover.setImageBitmap(bitmap)
+                        }
+                    }
+                }
+            }
+
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), 0, dp(4), 0)
+            }
+            info.addView(label(item.title, 15, textColor, true).apply {
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            val total = if (item.contentType == "epub") item.contentCount else item.pageFiles.size
+            val position = when {
+                !item.hasProgress -> "Não lido"
+                item.contentType == "epub" -> "Capítulo \${item.lastPage + 1} de \${total.coerceAtLeast(1)}"
+                else -> "Página \${item.lastPage + 1} de \${total.coerceAtLeast(1)}"
+            }
+            info.addView(label(
+                if (item.contentType == "epub") "Livro digital" else "\${total} páginas",
+                11, muted, false
+            ).apply { setPadding(0, dp(5), 0, 0) })
+            if (item.hasProgress && total > 0) {
+                val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    this.progress = (((item.lastPage + 1).toFloat() / total) * 100).toInt().coerceIn(0, 100)
+                    progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(232, 190, 66))
+                    progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(65, 65, 65))
+                }
+                info.addView(progress, LinearLayout.LayoutParams(-1, dp(4)).apply {
+                    topMargin = dp(10)
+                })
+            }
+            info.addView(label(position, 11, muted, false).apply {
+                setPadding(0, dp(7), 0, 0)
+            })
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply {
+                text = "⋮"
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setTextColor(muted)
+                setOnClickListener { showItemDetails(item) }
+            }, LinearLayout.LayoutParams(dp(28), dp(48)))
+            library.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(8)
+            })
+        }
     }
 
     private fun buildCoverShelf(items: List<MangaItem>) {
