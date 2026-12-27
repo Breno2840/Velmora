@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private val textColor = Color.rgb(244, 241, 235)
     private var selectedCategory = "Todos"
     private lateinit var categoryContainer: LinearLayout
+    private lateinit var categoryScroll: HorizontalScrollView
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var library: LinearLayout
     private lateinit var featuredContainer: LinearLayout
@@ -148,12 +149,18 @@ class MainActivity : Activity() {
         intro.addView(label("Livros, mangás e quadrinhos em um só lugar.", 12, muted, false))
         content.addView(intro)
 
+        categoryScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+        }
         categoryContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(22), dp(3), dp(22), dp(17))
         }
-        content.addView(categoryContainer)
+        categoryScroll.addView(categoryContainer)
+        content.addView(categoryScroll)
         buildCategoryTabs()
 
         featuredContainer = LinearLayout(this).apply {
@@ -232,11 +239,11 @@ class MainActivity : Activity() {
             val selected = selectedCategory == category
             val chip = TextView(this).apply {
                 text = category
-                textSize = 11f
+                textSize = 10f
                 letterSpacing = 0.01f
                 gravity = Gravity.CENTER
                 setTextColor(if (selected) Color.rgb(12, 12, 12) else muted)
-                setPadding(dp(15), dp(10), dp(15), dp(10))
+                setPadding(dp(12), dp(10), dp(12), dp(10))
                 background = rounded(if (selected) primary else Color.rgb(23, 23, 24), dp(22))
                 isClickable = true
                 isFocusable = true
