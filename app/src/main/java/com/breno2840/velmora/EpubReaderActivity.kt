@@ -81,7 +81,7 @@ class EpubReaderActivity : Activity() {
         )
         applyKeepScreenOn()
         window.statusBarColor = Color.rgb(20, 20, 20)
-        window.navigationBarColor = Color.rgb(20, 20, 20)
+        window.navigationBarColor = Color.rgb(250, 245, 232)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = LinearLayout(this).apply {
@@ -91,23 +91,34 @@ class EpubReaderActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(28, 28, 28))
+            setPadding(dp(8), dp(8), dp(12), dp(8))
+            setBackgroundColor(Color.rgb(20, 20, 20))
         }
-        top.addView(action("‹", 30) { finish() }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        top.addView(action("←", 22) { finish() }, LinearLayout.LayoutParams(dp(44), dp(46)))
         top.addView(TextView(this).apply {
             text = item.title
-            textSize = 14f
-            setTextColor(Color.WHITE)
+            textSize = 16f
+            setTextColor(Color.rgb(245, 243, 238))
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(action("Aa", 18) { showAppearance() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        top.addView(action("☷", 22) { showContents() }, LinearLayout.LayoutParams(dp(42), dp(48)))
+        val favBtn = action(if (item.favorite) "★" else "☆", 20) {
+            MangaLibraryStore.toggleFavorite(this, bookId)
+            val updated = MangaLibraryStore.find(this, bookId)
+            (it as? TextView)?.text = if (updated?.favorite == true) "★" else "☆"
+            Toast.makeText(
+                this,
+                if (updated?.favorite == true) "Adicionado aos favoritos" else "Removido dos favoritos",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        top.addView(favBtn, LinearLayout.LayoutParams(dp(44), dp(46)))
+        top.addView(action("⋮", 20) { showAppearance() }, LinearLayout.LayoutParams(dp(40), dp(46)))
         root.addView(top)
 
         web = WebView(this).apply {
-            setBackgroundColor(Color.rgb(250, 248, 244))
+            setBackgroundColor(Color.rgb(250, 245, 232))
             settings.javaScriptEnabled = false
             settings.allowFileAccess = true
             settings.allowContentAccess = false
@@ -129,23 +140,87 @@ class EpubReaderActivity : Activity() {
         pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
         root.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val bottom = LinearLayout(this).apply {
+        // Seamless cream paper bottom control bar
+        val bottomPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(250, 245, 232))
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+        }
+        val seek = SeekBar(this).apply {
+            max = (publication.chapters.size - 1).coerceAtLeast(1)
+            progress = chapter
+            progressTintList = ColorStateList.valueOf(Color.rgb(212, 168, 42))
+            thumbTintList = ColorStateList.valueOf(Color.rgb(212, 168, 42))
+            progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(225, 218, 200))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        val pct = (((value + 1) * 100f) / publication.chapters.size.coerceAtLeast(1)).toInt()
+                        counter.text = "$pct%   •   Capítulo ${value + 1} de ${publication.chapters.size}"
+                    }
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    val target = seekBar?.progress ?: chapter
+                    if (target != chapter) {
+                        chapter = target
+                        loadChapter()
+                    }
+                }
+            })
+        }
+        bottomPanel.addView(seek, LinearLayout.LayoutParams(-1, -2))
+
+        val metaRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            setBackgroundColor(Color.rgb(28, 28, 28))
+            setPadding(dp(4), dp(2), dp(4), dp(8))
         }
-        bottom.addView(action("‹", 28) { move(-1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
         counter = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.LTGRAY)
+            setTextColor(Color.rgb(110, 102, 88))
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        bottom.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
-        bottom.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
-        root.addView(bottom)
+        metaRow.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
+        val clock = TextView(this).apply {
+            text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            textSize = 12f
+            setTextColor(Color.rgb(110, 102, 88))
+        }
+        metaRow.addView(clock)
+        bottomPanel.addView(metaRow)
+
+        val iconBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val paperIconColor = Color.rgb(65, 58, 48)
+        fun paperAction(symbol: String, sizeSp: Int, onClick: () -> Unit): TextView =
+            TextView(this).apply {
+                text = symbol
+                textSize = sizeSp.toFloat()
+                gravity = Gravity.CENTER
+                setTextColor(paperIconColor)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+            }
+        iconBar.addView(paperAction("‹", 24) { move(-1); seek.progress = chapter })
+        iconBar.addView(paperAction("☰", 19) { showContents() })
+        iconBar.addView(paperAction("Aa", 16) { showAppearance() })
+        iconBar.addView(paperAction("☼", 20) {
+            theme = (theme + 1) % 3
+            prefs.edit().putInt("theme", theme).apply()
+            globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
+            applyReadingStyle()
+        })
+        iconBar.addView(paperAction("›", 24) { move(1); seek.progress = chapter })
+        bottomPanel.addView(iconBar)
+
+        root.addView(bottomPanel)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -169,9 +244,9 @@ class EpubReaderActivity : Activity() {
     private fun applyReadingStyle() {
         if (!::web.isInitialized) return
         val colors = when (theme) {
-            1 -> Triple("#202124", "#e8e6e3", "#c7b59b")
-            2 -> Triple("#f3e8d0", "#453a2c", "#8a6545")
-            else -> Triple("#faf8f4", "#292724", "#8b6d50")
+            1 -> Triple("#141414", "#EAE6DE", "#F2C94C")
+            2 -> Triple("#F3E8D0", "#3B3123", "#A47B28")
+            else -> Triple("#FAF5E8", "#1D1A15", "#B0892A")
         }
         val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:760px!important;margin:0 auto!important;padding:${dp(24)}px ${dp(22)}px ${dp(48)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;}';})();"
         web.evaluateJavascript(css, null)

@@ -25,7 +25,9 @@ data class MangaItem(
     val contentType: String = "images",
     val contentPath: String = "",
     val sourcePath: String = "",
-    val contentCount: Int = 0
+    val contentCount: Int = 0,
+    val favorite: Boolean = false,
+    val read: Boolean = false
 )
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
@@ -61,7 +63,9 @@ object MangaLibraryStore {
                     contentType = contentType,
                     contentPath = item.optString("contentPath", ""),
                     sourcePath = item.optString("sourcePath", ""),
-                    contentCount = item.optInt("contentCount", if (contentType == "epub") 0 else pagePaths.size)
+                    contentCount = item.optInt("contentCount", if (contentType == "epub") 0 else pagePaths.size),
+                    favorite = item.optBoolean("favorite", false),
+                    read = item.optBoolean("read", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -503,6 +507,14 @@ object MangaLibraryStore {
         save(context, all(context).filterNot { it.id == id })
     }
 
+    fun toggleFavorite(context: Context, id: String) {
+        save(context, all(context).map { if (it.id == id) it.copy(favorite = !it.favorite) else it })
+    }
+
+    fun setRead(context: Context, id: String, read: Boolean) {
+        save(context, all(context).map { if (it.id == id) it.copy(read = read) else it })
+    }
+
     private fun save(context: Context, items: List<MangaItem>) {
         val array = JSONArray()
         items.forEach { manga ->
@@ -512,7 +524,8 @@ object MangaLibraryStore {
                 .put("pages", pages).put("lastPage", manga.lastPage).put("contentHash", manga.contentHash)
                 .put("hasProgress", manga.hasProgress).put("contentType", manga.contentType)
                 .put("contentPath", manga.contentPath).put("sourcePath", manga.sourcePath)
-                .put("contentCount", manga.contentCount))
+                .put("contentCount", manga.contentCount)
+                .put("favorite", manga.favorite).put("read", manga.read))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, array.toString()).apply()
     }

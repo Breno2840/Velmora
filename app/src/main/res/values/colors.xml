@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="velmora_primary">#C7A98A</color>
-    <color name="velmora_on_primary">#241A12</color>
-    <color name="velmora_background">#111214</color>
-    <color name="velmora_surface">#1B1D20</color>
-    <color name="velmora_surface_variant">#292B2F</color>
-    <color name="velmora_text">#F2EEE9</color>
-    <color name="velmora_muted">#A7A29C</color>
+    <color name="velmora_primary">#F2C94C</color>
+    <color name="velmora_primary_dark">#D4A82A</color>
+    <color name="velmora_on_primary">#141414</color>
+    <color name="velmora_background">#0E0E0E</color>
+    <color name="velmora_surface">#161616</color>
+    <color name="velmora_surface_variant">#222222</color>
+    <color name="velmora_divider">#262626</color>
+    <color name="velmora_text">#F5F3EE</color>
+    <color name="velmora_muted">#9A968F</color>
+    <color name="velmora_paper">#FAF5E8</color>
+    <color name="velmora_paper_text">#1D1A15</color>
+    <color name="velmora_highlight">#FCE99F</color>
 </resources>
