@@ -381,10 +381,10 @@ class ReaderActivity : Activity() {
         val currentDisplay = curlView.currentIndex
         when {
             x < width * 0.30f -> {
-                if (currentDisplay > 0) curlView.setCurrentIndex(currentDisplay - 1, true)
+                if (currentDisplay > 0) curlView.setCurrentIndex(currentDisplay - 1)
             }
             x > width * 0.70f -> {
-                if (currentDisplay < provider.pageCount - 1) curlView.setCurrentIndex(currentDisplay + 1, true)
+                if (currentDisplay < provider.pageCount - 1) curlView.setCurrentIndex(currentDisplay + 1)
             }
             else -> toggleBars()
         }

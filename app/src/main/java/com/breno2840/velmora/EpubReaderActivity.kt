@@ -120,7 +120,7 @@ class EpubReaderActivity : Activity() {
 
         web = WebView(this).apply {
             setBackgroundColor(Color.rgb(250, 245, 232))
-            settings.javaScriptEnabled = false
+            settings.javaScriptEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.domStorageEnabled = false
@@ -249,7 +249,8 @@ class EpubReaderActivity : Activity() {
             2 -> Triple("#F3E8D0", "#3B3123", "#A47B28")
             else -> Triple("#FAF5E8", "#1D1A15", "#B0892A")
         }
-        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:760px!important;margin:0 auto!important;padding:${dp(24)}px ${dp(22)}px ${dp(48)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;}';})();"
+        val imgFilter = if (theme == 1) "filter:brightness(0.9);" else ""
+        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:740px!important;margin:0 auto!important;padding:${dp(20)}px ${dp(22)}px ${dp(44)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;border-radius:8px;margin:12px auto;display:block;${imgFilter}}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;margin-top:0.8em!important;}';})();"
         web.evaluateJavascript(css, null)
         web.setBackgroundColor(Color.parseColor(colors.first))
     }
@@ -471,8 +472,10 @@ class EpubReaderActivity : Activity() {
     }
 
     private fun updateCounter() {
-        if (::counter.isInitialized && ::publication.isInitialized) {
-            counter.text = "${chapter + 1} / ${publication.chapters.size}  •  ${publication.chapters[chapter].title}"
+        if (::counter.isInitialized && ::publication.isInitialized && publication.chapters.isNotEmpty()) {
+            val total = publication.chapters.size
+            val pct = (((chapter + 1) * 100f) / total).toInt().coerceIn(0, 100)
+            counter.text = "$pct%  •  Capítulo ${chapter + 1} de $total"
         }
     }
 
