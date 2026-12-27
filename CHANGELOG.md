@@ -1,3 +1,12 @@
+## Em desenvolvimento — Redesign visual baseado na referência premium
+
+- Reconstruída a tela inicial com fundo preto profundo, identidade tipográfica serifada, cabeçalho compacto e abas de categoria no topo.
+- Substituída a grade pequena de capas por uma estante horizontal com capas maiores, títulos legíveis e progresso individual visível.
+- Redesenhado o cartão de retomada com capa ampliada e indicador de progresso proporcional à leitura.
+- O leitor EPUB agora usa uma superfície em tom de papel, tipografia serifada, margens mais generosas e controles discretos na mesma paleta quente.
+- Adicionada uma barra de progresso integrada ao rodapé do leitor EPUB para avançar diretamente entre páginas.
+- Mantidos os arquivos locais, o progresso salvo, a importação e os modos alternativos de biblioteca.
+
 ## Em desenvolvimento — Paginação EPUB e compatibilidade de arquivos
 - O leitor EPUB passou a reorganizar cada capítulo em colunas horizontais de largura fixa, sem rolagem vertical durante a leitura.
 - As páginas do capítulo são renderizadas em snapshots locais e entregues ao motor OpenGL de virada de folha já utilizado pelo leitor de imagens.
