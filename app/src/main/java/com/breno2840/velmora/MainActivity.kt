@@ -565,6 +565,7 @@ class MainActivity : Activity() {
     }
 
     private var scanInProgress = false
+    private var hasShownScanSummary = false
     private fun hasStorageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
         else ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
@@ -594,14 +595,22 @@ class MainActivity : Activity() {
             importStatusText.text = "Procurando publicações no dispositivo…"
         }
         executor.execute {
-            val result = runCatching { MangaLibraryStore.scanStorage(this) }
+            val result = runCatching { MangaLibraryStore.scanStorageDetailed(this) }
             runOnUiThread {
                 scanInProgress = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (::importStatus.isInitialized) importStatus.visibility = View.GONE
                 refreshLibrary()
-                result.onSuccess { count ->
-                    if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s), sem copiar os arquivos.", Toast.LENGTH_LONG).show()
+                result.onSuccess { summary ->
+                    if (!hasShownScanSummary && (summary.added > 0 || summary.rejectedEpub > 0 || summary.rejectedArchives > 0)) {
+                        hasShownScanSummary = true
+                        val skipped = summary.rejectedEpub + summary.rejectedArchives
+                        val message = buildString {
+                            if (summary.added > 0) append("${summary.added} publicação(ões) encontrada(s). ")
+                            if (skipped > 0) append("${skipped} arquivo(s) EPUB/CBR/CBZ/RAR/ZIP não puderam ser indexados; tente importá-los manualmente.")
+                        }
+                        Toast.makeText(this, message.trim(), Toast.LENGTH_LONG).show()
+                    }
                 }.onFailure { error ->
                     Toast.makeText(this, error.message ?: "Não foi possível pesquisar o armazenamento.", Toast.LENGTH_LONG).show()
                 }
