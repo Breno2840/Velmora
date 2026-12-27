@@ -244,7 +244,7 @@ class MainActivity : Activity() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = rounded(Color.rgb(48, 46, 40), dp(6))
                 clipToOutline = true
-                contentDescription = "Capa de \${item.title}"
+                contentDescription = "Capa de ${item.title}"
             }
             row.addView(cover, LinearLayout.LayoutParams(dp(70), dp(100)))
             if (item.contentType == "epub") {
@@ -275,11 +275,11 @@ class MainActivity : Activity() {
             val total = if (item.contentType == "epub") item.contentCount else item.pageFiles.size
             val position = when {
                 !item.hasProgress -> "Não lido"
-                item.contentType == "epub" -> "Capítulo \${item.lastPage + 1} de \${total.coerceAtLeast(1)}"
-                else -> "Página \${item.lastPage + 1} de \${total.coerceAtLeast(1)}"
+                item.contentType == "epub" -> "Capítulo ${item.lastPage + 1} de ${total.coerceAtLeast(1)}"
+                else -> "Página ${item.lastPage + 1} de ${total.coerceAtLeast(1)}"
             }
             info.addView(label(
-                if (item.contentType == "epub") "Livro digital" else "\${total} páginas",
+                if (item.contentType == "epub") "Livro digital" else "${total} páginas",
                 11, muted, false
             ).apply { setPadding(0, dp(5), 0, 0) })
             if (item.hasProgress && total > 0) {
