@@ -45,6 +45,7 @@ class EpubReaderActivity : Activity() {
     private lateinit var publication: EpubPublication
     private lateinit var bookId: String
     private lateinit var counter: TextView
+    private lateinit var pageSeekBar: SeekBar
     private var chapter = 0
     private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
@@ -87,25 +88,27 @@ class EpubReaderActivity : Activity() {
             globalPrefs.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
         )
         applyKeepScreenOn()
-        window.statusBarColor = Color.rgb(20, 20, 20)
-        window.navigationBarColor = Color.rgb(20, 20, 20)
+        window.statusBarColor = Color.rgb(240, 233, 220)
+        window.navigationBarColor = Color.rgb(232, 223, 205)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(20, 20, 20))
+            setBackgroundColor(Color.rgb(240, 233, 220))
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(28, 28, 28))
+            setBackgroundColor(Color.rgb(232, 223, 205))
         }
         top.addView(action("‹", 30) { finish() }, LinearLayout.LayoutParams(dp(42), dp(48)))
         top.addView(TextView(this).apply {
             text = item.title
             textSize = 14f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(62, 53, 42))
+            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.NORMAL)
+            textSize = 16f
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -114,7 +117,7 @@ class EpubReaderActivity : Activity() {
         root.addView(top)
 
         web = WebView(this).apply {
-            setBackgroundColor(Color.rgb(250, 248, 244))
+            setBackgroundColor(Color.rgb(244, 238, 221))
             settings.javaScriptEnabled = true
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
@@ -171,21 +174,45 @@ class EpubReaderActivity : Activity() {
         root.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
         val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(3), dp(16), dp(7))
+            setBackgroundColor(Color.rgb(232, 223, 205))
+        }
+        pageSeekBar = SeekBar(this).apply {
+            max = 0
+            progress = 0
+            progressTintList = ColorStateList.valueOf(Color.rgb(151, 112, 67))
+            progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(197, 184, 161))
+            thumbTintList = ColorStateList.valueOf(Color.rgb(111, 82, 49))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) = Unit
+                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    if (chapterPages.isNotEmpty()) {
+                        currentPage = seekBar.progress.coerceIn(chapterPages.indices)
+                        curlView.setSmoothCurrentIndex(currentPage)
+                        updateCounter()
+                    }
+                }
+            })
+        }
+        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(25)))
+        val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            setBackgroundColor(Color.rgb(28, 28, 28))
         }
-        bottom.addView(action("‹", 28) { move(-1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
+        controls.addView(action("‹", 28) { move(-1) }, LinearLayout.LayoutParams(dp(48), dp(42)))
         counter = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
+            textSize = 11f
+            setTextColor(Color.rgb(91, 78, 60))
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        bottom.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
-        bottom.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(54), dp(48)))
+        controls.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
+        controls.addView(action("›", 28) { move(1) }, LinearLayout.LayoutParams(dp(48), dp(42)))
+        bottom.addView(controls, LinearLayout.LayoutParams(-1, dp(42)))
         root.addView(bottom)
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -218,8 +245,8 @@ class EpubReaderActivity : Activity() {
         if (!::web.isInitialized) return
         val colors = when (theme) {
             1 -> Triple("#202124", "#e8e6e3", "#c7b59b")
-            2 -> Triple("#f3e8d0", "#453a2c", "#8a6545")
-            else -> Triple("#faf8f4", "#292724", "#8b6d50")
+            2 -> Triple("#e8dcc5", "#514332", "#9a754b")
+            else -> Triple("#f4eedd", "#3a3329", "#8d6a43")
         }
         val css = """
             (function() {
@@ -236,10 +263,10 @@ class EpubReaderActivity : Activity() {
                 body {
                   box-sizing: border-box !important;
                   height: 100vh !important; max-width: none !important; width: auto !important;
-                  padding: 24px 22px !important;
-                  font-family: serif !important;
-                  column-width: calc(100vw - 44px) !important;
-                  column-gap: 44px !important;
+                  padding: 32px 30px !important;
+                  font-family: Georgia, "Times New Roman", serif !important;
+                  column-width: calc(100vw - 60px) !important;
+                  column-gap: 60px !important;
                   column-fill: auto !important;
                 }
                 p, div, section, blockquote, li { font-size: inherit !important; line-height: inherit !important; color: inherit !important; }
@@ -301,8 +328,8 @@ class EpubReaderActivity : Activity() {
             chapterPages = output
             pageProvider = EpubPageProvider(output, when (theme) {
                 1 -> Color.rgb(32, 33, 36)
-                2 -> Color.rgb(243, 232, 208)
-                else -> Color.rgb(250, 248, 244)
+                2 -> Color.rgb(232, 220, 197)
+                else -> Color.rgb(244, 238, 221)
             })
             curlView.pageProvider = pageProvider
             currentPage = currentPage.coerceIn(0, output.lastIndex)
@@ -498,7 +525,11 @@ class EpubReaderActivity : Activity() {
     private fun updateCounter() {
         if (::counter.isInitialized && ::publication.isInitialized) {
             val pageText = if (chapterPages.isEmpty()) "Preparando páginas…" else "${currentPage + 1} / ${chapterPages.size}"
-            counter.text = "${chapter + 1} / ${publication.chapters.size}  •  $pageText  •  ${publication.chapters[chapter].title}"
+            counter.text = "${chapter + 1} / ${publication.chapters.size}  ·  $pageText"
+            if (::pageSeekBar.isInitialized && chapterPages.isNotEmpty()) {
+                pageSeekBar.max = (chapterPages.size - 1).coerceAtLeast(0)
+                pageSeekBar.progress = currentPage.coerceIn(0, pageSeekBar.max)
+            }
         }
     }
 
@@ -541,7 +572,7 @@ class EpubReaderActivity : Activity() {
         text = label
         textSize = size.toFloat()
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
+        setTextColor(Color.rgb(75, 63, 47))
         setOnClickListener { click() }
     }
 
