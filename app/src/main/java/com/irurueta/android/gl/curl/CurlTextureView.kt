@@ -739,60 +739,20 @@ class CurlTextureView @JvmOverloads constructor(
      * @param e1 on down touch event that started the scroll or fling gesture.
      */
     private fun handleFirstScrollEvent(e1: MotionEvent) {
-        val curlRenderer = this.curlRenderer ?: return
-        val rightRect = curlRenderer.getPageRect(CurlRenderer.PAGE_RIGHT)
-            ?: return
-        val leftRect = curlRenderer.getPageRect(CurlRenderer.PAGE_LEFT)
-            ?: return
-
         cancelCurlAnimator()
 
-        // setup start of curl at position where on down touch event occurred
+        // Start the fold at the exact position of the first drag event.
+        // Animating from the page edge to the finger over animationDurationTime
+        // made the sheet lag behind the finger and could be interrupted by
+        // ACTION_UP, leaving a visible flash before the settle animation.
         updateFirstCurlPos(e1.x, e1.y, e1.pressure)
 
-        // prepare an animation going from page edge to current touch position
-        // notice that animator will take values scrollX, scrollY and scollP that
-        // will be updated on subsequent scroll events so that this animation can
-        // catch current touch position in a smooth way.
+        scrollX = e1.x
+        scrollY = e1.y
+        scrollP = e1.pressure
 
-        // get corresponding page edge
-        val startX = curlRenderer.inverseTranslateX(
-            if (curlState == CURL_RIGHT) {
-                rightRect.right
-            } else {
-
-                if (viewMode == SHOW_ONE_PAGE) {
-                    rightRect.left
-                } else {
-                    leftRect.left
-                }
-            }
-        )
-
-        // use initial vertical coordinate and pressure of touch event
-        val startY = e1.y
-        val startPressure = e1.pressure
-        scrollX = startX
-        scrollY = startY
-        scrollP = startPressure
-
-        val curlAnimator = ValueAnimator.ofFloat(0.0f, 1.0f)
-        this.curlAnimator = curlAnimator
-
-        curlAnimator.setTarget(this)
-        curlAnimator.addUpdateListener { animator ->
-            val v = animator.animatedValue as Float
-
-            val x = startX * (1.0f - v) + v * scrollX
-            val y = startY * (1.0f - v) + v * scrollY
-            val pressure = startPressure * (1.0f - v) + v * scrollP
-
-            updateCurlPos(x, y, pressure)
-        }
-        curlAnimator.duration = animationDurationTime.toLong()
-        curlAnimator.interpolator = LinearInterpolator()
-
-        curlAnimator.start()
+        // Render immediately; subsequent MOVE events now own the fold position.
+        requestRender()
     }
 
     /**
