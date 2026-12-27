@@ -153,6 +153,9 @@ class CurlTextureView @JvmOverloads constructor(
      */
     private var curlAnimator: ValueAnimator? = null
 
+    // ACTION_UP follows GestureDetector.onFling; do not settle twice.
+    private var flingHandled = false
+
     /**
      * Contains current horizontal coordinate of scroll touch event.
      * This is used for animation purposes when scroll starts.
@@ -522,10 +525,12 @@ class CurlTextureView @JvmOverloads constructor(
         // onFling cancel/overwrite the release state, producing a one-frame
         // texture/mesh flash when a short drag snaps back to the same page.
         val handled = event?.let { gestureDetector?.onTouchEvent(it) } ?: true
-        if (event?.action == MotionEvent.ACTION_CANCEL
-            || event?.action == MotionEvent.ACTION_UP
-        ) {
-            event?.let { handleTouchUp(it) }
+        if (event?.action == MotionEvent.ACTION_CANCEL || event?.action == MotionEvent.ACTION_UP) {
+            if (event.action == MotionEvent.ACTION_UP && flingHandled) {
+                flingHandled = false
+            } else {
+                event?.let { handleTouchUp(it) }
+            }
         }
         return handled
     }
@@ -681,7 +686,9 @@ class CurlTextureView @JvmOverloads constructor(
      * @param newIndex (optional) if provided, this will be considered the new
      * index we want to go. This is used for non-consecutive page jumps.
      */
-    private fun updateLastCurlPos(x: Float, y: Float, pressure: Float = 0.0f, newIndex: Int?) {
+    private fun updateLastCurlPos(
+        x: Float, y: Float, pressure: Float = 0.0f, newIndex: Int?, forceTargetEvent: Int? = null
+    ) {
         val curlRenderer = this.curlRenderer ?: return
         val rightRect = curlRenderer.getPageRect(CurlRenderer.PAGE_RIGHT)
             ?: return
@@ -706,9 +713,9 @@ class CurlTextureView @JvmOverloads constructor(
 
             // Given the explanation, here we decide whether to simulate
             // drag to left or right end.
-            if ((viewMode == SHOW_ONE_PAGE && pointerPos.pos.x > (rightRect.left + rightRect.right) / 2.0f)
-                || viewMode == SHOW_TWO_PAGES
-                && pointerPos.pos.x > rightRect.left
+            if (forceTargetEvent == SET_CURL_TO_RIGHT || (forceTargetEvent == null &&
+                ((viewMode == SHOW_ONE_PAGE && pointerPos.pos.x > (rightRect.left + rightRect.right) / 2.0f)
+                || (viewMode == SHOW_TWO_PAGES && pointerPos.pos.x > rightRect.left)))
             ) {
                 // On right side target is always right page's right border.
                 animationTarget.set(dragStartPos)
@@ -723,6 +730,10 @@ class CurlTextureView @JvmOverloads constructor(
                     animationTarget.x = rightRect.left
                 }
                 animationTargetEvent = SET_CURL_TO_LEFT
+            }
+            forceTargetEvent?.let { forced ->
+                animationTargetEvent = forced
+                animationTarget.x = if (forced == SET_CURL_TO_LEFT) leftRect.left else rightRect.right
             }
             targetIndex = newIndex
             animate = true
@@ -988,12 +999,21 @@ class CurlTextureView @JvmOverloads constructor(
                         velocityY: Float
                     ): Boolean {
                         cancelCurlAnimator()
-                        return handleScroll(e1, e2)
+                        val handled = handleScroll(e1, e2)
+                        // Fast swipes may have no intermediate MOVE after touch slop.
+                        // Use the release velocity to commit the page turn reliably.
+                        if (curlState != CURL_NONE && kotlin.math.abs(velocityX) >= MIN_FLING_VELOCITY) {
+                            handleScrollEvent(e2)
+                            val target = if (velocityX < 0f) SET_CURL_TO_LEFT else SET_CURL_TO_RIGHT
+                            updateLastCurlPos(e2.x, e2.y, e2.pressure, null, target)
+                            flingHandled = true
+                        }
+                        return handled
                     }
 
                     override fun onDown(e: MotionEvent): Boolean {
-                        // first touch event (reset scroll flag)
                         scrolling = false
+                        flingHandled = false
                         return true
                     }
 
@@ -1513,6 +1533,8 @@ class CurlTextureView @JvmOverloads constructor(
         /**
          * Duration of curl animation expressed in milliseconds.
          */
+        private const val MIN_FLING_VELOCITY = 450f
+
         const val ANIMATION_DURATION_MILLIS = 300
 
         /**
