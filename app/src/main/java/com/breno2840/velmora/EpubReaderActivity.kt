@@ -49,6 +49,8 @@ class EpubReaderActivity : Activity() {
     private lateinit var moreBtn: TextView
     private val paperIcons = mutableListOf<TextView>()
     private var chapter = 0
+    private var subPage = 0
+    private var subPageCount = 1
     private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
     private var lineHeight = 1.72f
@@ -255,6 +257,8 @@ class EpubReaderActivity : Activity() {
     private fun loadChapter() {
         if (!::publication.isInitialized || publication.chapters.isEmpty()) return
         chapter = chapter.coerceIn(0, publication.chapters.lastIndex)
+        subPage = 0
+        subPageCount = 1
         pendingScrollPosition = prefs.getFloat("scroll_$chapter", 0f)
         val file = publication.chapters[chapter].file
         web.loadUrl(android.net.Uri.fromFile(file).toString())
@@ -316,32 +320,52 @@ class EpubReaderActivity : Activity() {
             "img,svg,figure{max-width:100%!important;max-height:'+(h-${padV * 3})+'px!important;height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;${imgFilter}}" +
             "a{color:${colors.third}!important;}" +
             "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
-            "setTimeout(function(){window.scrollTo(0,0);},30);" +
+            "var w2=window.innerWidth||1;" +
+            "var total=Math.max(1,Math.ceil(document.body.scrollWidth/w2));" +
+            "window.scrollTo(${subPage}*w2,0);" +
+            "return total;" +
             "})();"
-        web.evaluateJavascript(css, null)
+        web.evaluateJavascript(css) { result ->
+            val parsed = result?.trim()?.toIntOrNull()
+            if (parsed != null && parsed >= 1) {
+                subPageCount = parsed
+                if (subPage >= subPageCount) subPage = subPageCount - 1
+                updateCounter()
+            }
+        }
         web.setBackgroundColor(bgColor)
     }
 
     private fun move(delta: Int) {
-        val next = chapter + delta
-        if (next !in publication.chapters.indices || pageTurnInProgress) return
+        if (pageTurnInProgress || !::publication.isInitialized) return
+        val targetSub = subPage + delta
+        val stayInChapter = targetSub in 0 until subPageCount
+        val nextChapter = if (stayInChapter) chapter else chapter + delta
+        if (!stayInChapter && nextChapter !in publication.chapters.indices) return
+
+        val performSwitch = {
+            if (stayInChapter) {
+                subPage = targetSub
+                web.evaluateJavascript("window.scrollTo($subPage * (window.innerWidth || 1), 0);", null)
+                updateCounter()
+            } else {
+                chapter = nextChapter
+                ReadingTracker.recordPageTurn(this, bookId)
+                loadChapter()
+            }
+        }
+
         if (!pageAnimation || !::web.isInitialized || web.width <= 0 || web.height <= 0) {
-            chapter = next
-            ReadingTracker.recordPageTurn(this, bookId)
-            loadChapter()
+            performSwitch()
             return
         }
         val snapshot = capturePage() ?: run {
-            chapter = next
-            ReadingTracker.recordPageTurn(this, bookId)
-            loadChapter()
+            performSwitch()
             return
         }
         pageTurnInProgress = true
         val direction = if (delta > 0) 1 else -1
-        chapter = next
-        ReadingTracker.recordPageTurn(this, bookId)
-        loadChapter()
+        performSwitch()
         val page = ImageView(this).apply {
             setImageBitmap(snapshot)
             scaleType = ImageView.ScaleType.FIT_XY
@@ -635,7 +659,11 @@ class EpubReaderActivity : Activity() {
         if (::counter.isInitialized && ::publication.isInitialized && publication.chapters.isNotEmpty()) {
             val total = publication.chapters.size
             val pct = (((chapter + 1) * 100f) / total).toInt().coerceIn(0, 100)
-            counter.text = "$pct%  •  Capítulo ${chapter + 1} de $total"
+            counter.text = if (subPageCount > 1) {
+                "$pct%  •  Cap. ${chapter + 1}/$total  •  Pág. ${subPage + 1}/$subPageCount"
+            } else {
+                "$pct%  •  Capítulo ${chapter + 1} de $total"
+            }
         }
     }
 
