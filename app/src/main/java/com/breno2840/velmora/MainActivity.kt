@@ -605,11 +605,23 @@ class MainActivity : Activity() {
                     if (!hasShownScanSummary && (summary.added > 0 || summary.rejectedEpub > 0 || summary.rejectedArchives > 0)) {
                         hasShownScanSummary = true
                         val skipped = summary.rejectedEpub + summary.rejectedArchives
-                        val message = buildString {
-                            if (summary.added > 0) append("${summary.added} publicação(ões) encontrada(s). ")
-                            if (skipped > 0) append("${skipped} arquivo(s) EPUB/CBR/CBZ/RAR/ZIP não puderam ser indexados; tente importá-los manualmente.")
+                        if (skipped > 0) {
+                            val details = summary.failureDetails.take(8).joinToString("\n")
+                            val message = buildString {
+                                append("${summary.added} publicação(ões) adicionada(s).\n")
+                                append("${skipped} arquivo(s) reconhecido(s), mas não indexado(s).")
+                                if (details.isNotBlank()) append("\n\nDetalhes:\n$details")
+                                if (summary.failureDetails.size > 8) append("\n… e mais ${summary.failureDetails.size - 8} falha(s).")
+                                append("\n\nVocê ainda pode tentar importar esses arquivos manualmente.")
+                            }
+                            AlertDialog.Builder(this)
+                                .setTitle("Alguns arquivos não apareceram")
+                                .setMessage(message)
+                                .setPositiveButton("Entendi", null)
+                                .show()
+                        } else if (summary.added > 0) {
+                            Toast.makeText(this, "${summary.added} publicação(ões) encontrada(s).", Toast.LENGTH_LONG).show()
                         }
-                        Toast.makeText(this, message.trim(), Toast.LENGTH_LONG).show()
                     }
                 }.onFailure { error ->
                     Toast.makeText(this, error.message ?: "Não foi possível pesquisar o armazenamento.", Toast.LENGTH_LONG).show()
