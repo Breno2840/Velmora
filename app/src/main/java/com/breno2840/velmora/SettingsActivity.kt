@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -149,13 +148,6 @@ class SettingsActivity : Activity() {
         about.isFocusable = true
         about.setOnClickListener { startActivity(Intent(this@SettingsActivity, AboutActivity::class.java)) }
         body.addView(about)
-        val releases = row("Versões e atualizações", "Consultar as versões publicadas do aplicativo")
-        releases.isClickable = true
-        releases.isFocusable = true
-        releases.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Breno2840/Velmora/releases")))
-        }
-        body.addView(releases, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         body.addView(VelmoraUi.text(this, "VELMORA  ·  ${BuildConfig.VERSION_NAME}", 10, VelmoraUi.Muted, true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.12f
