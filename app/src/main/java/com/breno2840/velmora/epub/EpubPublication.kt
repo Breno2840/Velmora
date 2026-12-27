@@ -67,8 +67,12 @@ data class EpubPublication(val title: String, val chapters: List<EpubChapter>) {
             val base = opf.parentFile ?: root
             val chapters = spine.mapNotNull { id ->
                 val item = manifest[id] ?: return@mapNotNull null
-                if (item.second !in setOf("application/xhtml+xml", "text/html")) return@mapNotNull null
-                val resolved = base.toURI().resolve(item.first).normalize()
+                val mediaType = item.second.substringBefore(';').trim().lowercase()
+                val hrefPath = item.first.substringBefore('#').substringBefore('?')
+                val isHtmlDocument = mediaType in setOf("application/xhtml+xml", "text/html") ||
+                    (mediaType.isBlank() && hrefPath.substringAfterLast('.', "").lowercase() in setOf("xhtml", "html", "htm"))
+                if (!isHtmlDocument) return@mapNotNull null
+                val resolved = base.toURI().resolve(hrefPath).normalize()
                 val file = File(resolved).canonicalFile
                 if (!file.path.startsWith(root.path + File.separator) || !file.isFile) null
                 else EpubChapter(file.nameWithoutExtension.replace('_', ' '), file)
