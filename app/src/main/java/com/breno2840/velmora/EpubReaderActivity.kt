@@ -116,7 +116,7 @@ class EpubReaderActivity : Activity() {
             toggleBookmark(chapter)
         }
         topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
-        moreBtn = action("⋮", 20) { showAppearance() }
+        moreBtn = action("⋮", 20) { showMoreMenu(moreBtn) }
         topBar.addView(moreBtn, LinearLayout.LayoutParams(dp(40), dp(44)))
         rootLayout.addView(topBar)
 
@@ -334,32 +334,78 @@ class EpubReaderActivity : Activity() {
         val page = ImageView(this).apply {
             setImageBitmap(snapshot)
             scaleType = ImageView.ScaleType.FIT_XY
-            elevation = dp(4).toFloat()
+            elevation = dp(10).toFloat()
+        }
+        val shadow = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                if (direction > 0) android.graphics.drawable.GradientDrawable.Orientation.RIGHT_LEFT
+                else android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0x55000000, 0x00000000)
+            )
+            alpha = 0.7f
         }
         pageContainer.addView(page, FrameLayout.LayoutParams(-1, -1))
+        pageContainer.addView(shadow, FrameLayout.LayoutParams(dp(36), -1).apply {
+            gravity = if (direction > 0) Gravity.END else Gravity.START
+        })
         page.post {
             if (isFinishing || isDestroyed) {
                 pageContainer.removeView(page)
+                pageContainer.removeView(shadow)
                 snapshot.recycle()
                 pageTurnInProgress = false
                 return@post
             }
-            page.pivotX = if (direction > 0) 0f else page.width.toFloat()
+            val width = page.width.toFloat()
+            page.pivotX = if (direction > 0) 0f else width
             page.pivotY = page.height / 2f
-            page.cameraDistance = 12000f * resources.displayMetrics.density
-            page.animate()
-                .rotationY(if (direction > 0) -180f else 180f)
+            page.cameraDistance = 14000f * resources.displayMetrics.density
+            val easing = android.view.animation.DecelerateInterpolator(1.6f)
+            shadow.animate()
+                .translationX(if (direction > 0) -width else width)
                 .alpha(0f)
-                .setDuration(420L)
-                .setInterpolator(AccelerateDecelerateInterpolator())
+                .setDuration(360L)
+                .setInterpolator(easing)
+                .start()
+            page.animate()
+                .translationX(if (direction > 0) -width * 1.04f else width * 1.04f)
+                .rotationY(if (direction > 0) -22f else 22f)
+                .scaleY(0.985f)
+                .alpha(0.92f)
+                .setDuration(360L)
+                .setInterpolator(easing)
                 .withEndAction {
                     pageContainer.removeView(page)
+                    pageContainer.removeView(shadow)
                     page.setImageBitmap(null)
                     snapshot.recycle()
                     pageTurnInProgress = false
                 }
                 .start()
         }
+    }
+
+    private fun showMoreMenu(anchor: View) {
+        val menu = android.widget.PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 1, "Sumário e Marcadores")
+        menu.menu.add(0, 2, 2, if (isBookmarked(chapter)) "Remover marcador" else "Marcar este capítulo")
+        menu.menu.add(0, 3, 3, "Alternar tema (Claro / Escuro / Sépia)")
+        menu.menu.add(0, 4, 4, "Aparência e Fonte (Aa)")
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> showContents()
+                2 -> toggleBookmark(chapter)
+                3 -> {
+                    theme = (theme + 1) % 3
+                    prefs.edit().putInt("theme", theme).apply()
+                    globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
+                    applyReadingStyle()
+                }
+                4 -> showAppearance()
+            }
+            true
+        }
+        menu.show()
     }
 
     private fun capturePage(): Bitmap? {
