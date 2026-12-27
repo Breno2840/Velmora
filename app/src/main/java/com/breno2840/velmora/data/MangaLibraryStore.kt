@@ -30,7 +30,7 @@ data class MangaItem(
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
 
-data class ScanSummary(val added: Int, val rejectedEpub: Int, val rejectedArchives: Int)
+data class ScanSummary(val added: Int, val rejectedEpub: Int, val rejectedArchives: Int, val failureDetails: List<String> = emptyList())
 
 class DuplicateImportException(val existingTitle: String) : Exception("Este arquivo já está na biblioteca como \"$existingTitle\".")
 
@@ -43,6 +43,16 @@ object MangaLibraryStore {
     private const val MAX_ARCHIVE_BYTES = 1024L * 1024 * 1024
     private val allowed = setOf("jpg", "jpeg", "png", "webp", "bmp")
     private val archiveExtensions = setOf("cbz", "zip", "cbr", "rar")
+
+    /** Detects ZIP content by signature instead of trusting a possibly wrong extension. */
+    private fun isZipArchive(file: File): Boolean = runCatching {
+        file.inputStream().use { input ->
+            val signature = ByteArray(4)
+            input.read(signature) == 4 && signature[0] == 0x50.toByte() && signature[1] == 0x4B.toByte() &&
+                signature[2] in setOf(0x03.toByte(), 0x05.toByte(), 0x07.toByte()) &&
+                signature[3] in setOf(0x04.toByte(), 0x06.toByte(), 0x08.toByte())
+        }
+    }.getOrDefault(false)
 
     fun all(context: Context): List<MangaItem> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ITEMS, "[]") ?: "[]"
@@ -325,12 +335,12 @@ object MangaLibraryStore {
     }
 
 
-    private fun importScannedEpub(context: Context, file: File): MangaItem? {
+    private fun importScannedEpub(context: Context, file: File, onFailure: (String) -> Unit = {}): MangaItem? {
         val path = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
         val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
         val id = "scan_epub_" + digest.take(12).joinToString("") { "%02x".format(it) }
         if (all(context).any { it.id == id || it.sourcePath == path }) return null
-        if (file.length() > 512L * 1024 * 1024) return null
+        if (file.length() > 512L * 1024 * 1024) { onFailure("arquivo maior que 512 MB"); return null }
         val directory = File(context.filesDir, "library/$id").apply { mkdirs() }
         return try {
             val epubDir = File(directory, "epub").apply { mkdirs() }
@@ -377,8 +387,9 @@ object MangaLibraryStore {
                 sourcePath = path,
                 contentCount = publication.chapters.size
             )
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             directory.deleteRecursively()
+            onFailure(error.message ?: error.javaClass.simpleName)
             null
         }
     }
@@ -404,6 +415,7 @@ object MangaLibraryStore {
         var added = 0
         var rejectedEpub = 0
         var rejectedArchives = 0
+        val failureDetails = mutableListOf<String>()
 
         roots.distinctBy { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }.forEach { root ->
             root.walkTopDown().onEnter { dir ->
@@ -420,13 +432,16 @@ object MangaLibraryStore {
                 if (path in knownPaths) return@fileLoop
                 if (!file.canRead()) {
                     if (ext == "epub") rejectedEpub++ else rejectedArchives++
+                    if (failureDetails.size < 20) failureDetails.add("${file.name}: sem permissão de leitura")
                     return@fileLoop
                 }
 
                 if (ext == "epub") {
-                    val item = importScannedEpub(context, file)
+                    var epubFailure: String? = null
+                    val item = importScannedEpub(context, file) { epubFailure = it }
                     if (item == null) {
                         rejectedEpub++
+                        if (failureDetails.size < 20) failureDetails.add("${file.name}: ${epubFailure ?: "estrutura EPUB inválida ou limite excedido"}")
                         return@fileLoop
                     }
                     existing.add(item)
@@ -436,7 +451,7 @@ object MangaLibraryStore {
                 }
 
                 try {
-                    val names = if (ext == "cbz" || ext == "zip") {
+                    val names = if (isZipArchive(file)) {
                         ZipFile(file).use { zip ->
                             zip.entries().asSequence().filter { !it.isDirectory && isImage(it.name) }
                                 .map { it.name }.toList().sortedWith(comparator)
@@ -466,14 +481,15 @@ object MangaLibraryStore {
                     ))
                     knownPaths.add(path)
                     added++
-                } catch (_: Exception) {
-                    // Keep scanning other files, but report this archive to the UI.
+                } catch (error: Exception) {
+                    // Keep scanning other files, but preserve the reason for the diagnostic screen.
                     rejectedArchives++
+                    if (failureDetails.size < 20) failureDetails.add("${file.name}: ${error.message ?: error.javaClass.simpleName}")
                 }
             }
         }
         if (added > 0) save(context, existing)
-        return ScanSummary(added, rejectedEpub, rejectedArchives)
+        return ScanSummary(added, rejectedEpub, rejectedArchives, failureDetails)
     }
 
     fun loadPageBitmap(context: Context, item: MangaItem, index: Int, maxDimension: Int): android.graphics.Bitmap? {
@@ -488,7 +504,7 @@ object MangaLibraryStore {
                 .take(16).joinToString("") { "%02x".format(it) }
             File(cacheDir, "$key.img").also { cached ->
                 if (!cached.isFile || cached.length() == 0L) {
-                    val input = if (archive.extension.lowercase() in setOf("cbz", "zip")) {
+                    val input = if (isZipArchive(archive)) {
                         val zip = ZipFile(archive)
                         val entry = zip.getEntry(entryName) ?: run { zip.close(); return null }
                         zip.getInputStream(entry).also { stream ->
