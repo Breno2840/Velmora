@@ -396,11 +396,12 @@ class EpubReaderActivity : Activity() {
                     fontSize = progress + 12
                     fontLabel.text = "Tamanho da fonte: $fontSize"
                     prefs.edit().putInt("font_size", fontSize).apply()
-                    applyReadingStyle { generateChapterPages() }
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    applyReadingStyle { generateChapterPages() }
+                }
             })
         }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
 
@@ -419,7 +420,7 @@ class EpubReaderActivity : Activity() {
                 else -> 0
             }
             prefs.edit().putInt("theme", theme).apply()
-            applyReadingStyle()
+            applyReadingStyle { generateChapterPages() }
         }
         content.addView(themes, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
@@ -441,11 +442,12 @@ class EpubReaderActivity : Activity() {
                     lineHeight = (130 + progress) / 100f
                     spacingLabel.text = "Altura da linha: ${(lineHeight * 100).toInt()}%"
                     prefs.edit().putFloat("line_height", lineHeight).apply()
-                    applyReadingStyle { generateChapterPages() }
                 }
 
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    applyReadingStyle { generateChapterPages() }
+                }
             })
         }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(8) })
 
