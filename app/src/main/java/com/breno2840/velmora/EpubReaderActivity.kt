@@ -103,10 +103,11 @@ class EpubReaderActivity : Activity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        val favBtn = action(if (item.favorite) "★" else "☆", 20) {
+        lateinit var favBtn: TextView
+        favBtn = action(if (item.favorite) "★" else "☆", 20) {
             MangaLibraryStore.toggleFavorite(this, bookId)
             val updated = MangaLibraryStore.find(this, bookId)
-            (it as? TextView)?.text = if (updated?.favorite == true) "★" else "☆"
+            favBtn.text = if (updated?.favorite == true) "★" else "☆"
             Toast.makeText(
                 this,
                 if (updated?.favorite == true) "Adicionado aos favoritos" else "Removido dos favoritos",
