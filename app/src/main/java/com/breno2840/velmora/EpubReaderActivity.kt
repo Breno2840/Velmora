@@ -37,6 +37,17 @@ class EpubReaderActivity : Activity() {
     private lateinit var publication: EpubPublication
     private lateinit var bookId: String
     private lateinit var counter: TextView
+    private lateinit var topBar: LinearLayout
+    private lateinit var bottomPanel: LinearLayout
+    private lateinit var rootLayout: LinearLayout
+    private lateinit var titleView: TextView
+    private lateinit var bookmarkBtn: TextView
+    private lateinit var seekBar: SeekBar
+    private lateinit var clockView: TextView
+    private lateinit var bottomDivider: View
+    private lateinit var backBtn: TextView
+    private lateinit var moreBtn: TextView
+    private val paperIcons = mutableListOf<TextView>()
     private var chapter = 0
     private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
@@ -80,46 +91,36 @@ class EpubReaderActivity : Activity() {
             globalPrefs.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
         )
         applyKeepScreenOn()
-        window.statusBarColor = Color.rgb(20, 20, 20)
-        window.navigationBarColor = Color.rgb(250, 245, 232)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        val root = LinearLayout(this).apply {
+        rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(20, 20, 20))
         }
-        val top = LinearLayout(this).apply {
+        topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(8), dp(12), dp(8))
-            setBackgroundColor(Color.rgb(20, 20, 20))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        top.addView(action("←", 22) { finish() }, LinearLayout.LayoutParams(dp(44), dp(46)))
-        top.addView(TextView(this).apply {
+        backBtn = action("‹", 28) { finish() }
+        topBar.addView(backBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+        titleView = TextView(this).apply {
             text = item.title
-            textSize = 16f
-            setTextColor(Color.rgb(245, 243, 238))
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            textSize = 15f
+            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        lateinit var favBtn: TextView
-        favBtn = action(if (item.favorite) "★" else "☆", 20) {
-            MangaLibraryStore.toggleFavorite(this, bookId)
-            val updated = MangaLibraryStore.find(this, bookId)
-            favBtn.text = if (updated?.favorite == true) "★" else "☆"
-            Toast.makeText(
-                this,
-                if (updated?.favorite == true) "Adicionado aos favoritos" else "Removido dos favoritos",
-                Toast.LENGTH_SHORT
-            ).show()
+            gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(favBtn, LinearLayout.LayoutParams(dp(44), dp(46)))
-        top.addView(action("⋮", 20) { showAppearance() }, LinearLayout.LayoutParams(dp(40), dp(46)))
-        root.addView(top)
+        topBar.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
+        bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
+            toggleBookmark(chapter)
+        }
+        topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+        moreBtn = action("⋮", 20) { showAppearance() }
+        topBar.addView(moreBtn, LinearLayout.LayoutParams(dp(40), dp(44)))
+        rootLayout.addView(topBar)
 
         web = WebView(this).apply {
-            setBackgroundColor(Color.rgb(250, 245, 232))
             settings.javaScriptEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
@@ -136,28 +137,50 @@ class EpubReaderActivity : Activity() {
             setOnScrollChangeListener { view, _, scrollY, _, _ ->
                 saveScrollPosition(view as WebView, scrollY)
             }
+            var downX = 0f
+            var downY = 0f
+            setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        downX = event.x
+                        downY = event.y
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        val dx = event.x - downX
+                        val dy = event.y - downY
+                        val minSwipe = dp(64)
+                        if (kotlin.math.abs(dx) > minSwipe && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f) {
+                            if (dx < 0) move(1) else move(-1)
+                            seekBar.progress = chapter
+                            return@setOnTouchListener true
+                        }
+                    }
+                }
+                false
+            }
         }
         pageContainer = FrameLayout(this)
         pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
-        root.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
+        rootLayout.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        // Seamless cream paper bottom control bar
-        val bottomPanel = LinearLayout(this).apply {
+        // Subtle divider above bottom controls
+        bottomDivider = View(this)
+        rootLayout.addView(bottomDivider, LinearLayout.LayoutParams(-1, dp(1)))
+
+        // Seamless bottom control bar matching the page theme
+        bottomPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(250, 245, 232))
-            setPadding(dp(18), dp(10), dp(18), dp(10))
+            setPadding(dp(18), dp(8), dp(18), dp(8))
         }
-        val seek = SeekBar(this).apply {
+        seekBar = SeekBar(this).apply {
             max = (publication.chapters.size - 1).coerceAtLeast(1)
             progress = chapter
-            progressTintList = ColorStateList.valueOf(Color.rgb(212, 168, 42))
-            thumbTintList = ColorStateList.valueOf(Color.rgb(212, 168, 42))
-            progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(225, 218, 200))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
-                    if (fromUser) {
-                        val pct = (((value + 1) * 100f) / publication.chapters.size.coerceAtLeast(1)).toInt()
-                        counter.text = "$pct%   •   Capítulo ${value + 1} de ${publication.chapters.size}"
+                    if (fromUser && publication.chapters.isNotEmpty()) {
+                        val total = publication.chapters.size
+                        val pct = (((value + 1) * 100f) / total).toInt()
+                        counter.text = "$pct%  •  Capítulo ${value + 1} de $total"
                     }
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
@@ -170,65 +193,64 @@ class EpubReaderActivity : Activity() {
                 }
             })
         }
-        bottomPanel.addView(seek, LinearLayout.LayoutParams(-1, -2))
+        bottomPanel.addView(seekBar, LinearLayout.LayoutParams(-1, -2))
 
         val metaRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(8))
+            setPadding(dp(4), dp(0), dp(4), dp(6))
         }
         counter = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.rgb(110, 102, 88))
+            textSize = 11f
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         metaRow.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
-        val clock = TextView(this).apply {
+        clockView = TextView(this).apply {
             text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-            textSize = 12f
-            setTextColor(Color.rgb(110, 102, 88))
+            textSize = 11f
         }
-        metaRow.addView(clock)
+        metaRow.addView(clockView)
         bottomPanel.addView(metaRow)
 
         val iconBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val paperIconColor = Color.rgb(65, 58, 48)
+        paperIcons.clear()
         fun paperAction(symbol: String, sizeSp: Int, onClick: () -> Unit): TextView =
             TextView(this).apply {
                 text = symbol
                 textSize = sizeSp.toFloat()
                 gravity = Gravity.CENTER
-                setTextColor(paperIconColor)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { onClick() }
-                layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+                paperIcons.add(this)
             }
-        iconBar.addView(paperAction("‹", 24) { move(-1); seek.progress = chapter })
-        iconBar.addView(paperAction("☰", 19) { showContents() })
-        iconBar.addView(paperAction("Aa", 16) { showAppearance() })
-        iconBar.addView(paperAction("☼", 20) {
+        iconBar.addView(paperAction("‹", 24) { move(-1); seekBar.progress = chapter })
+        iconBar.addView(paperAction("≡", 21) { showContents() })
+        iconBar.addView(paperAction("Aa", 15) { showAppearance() })
+        iconBar.addView(paperAction("☼", 19) {
             theme = (theme + 1) % 3
             prefs.edit().putInt("theme", theme).apply()
             globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
             applyReadingStyle()
         })
-        iconBar.addView(paperAction("›", 24) { move(1); seek.progress = chapter })
+        iconBar.addView(paperAction("›", 24) { move(1); seekBar.progress = chapter })
         bottomPanel.addView(iconBar)
 
-        root.addView(bottomPanel)
-        setContentView(root)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        rootLayout.addView(bottomPanel)
+        setContentView(rootLayout)
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        ViewCompat.requestApplyInsets(root)
+        ViewCompat.requestApplyInsets(rootLayout)
+        applyReadingStyle()
         loadChapter()
     }
 
@@ -239,6 +261,9 @@ class EpubReaderActivity : Activity() {
         val file = publication.chapters[chapter].file
         web.loadUrl(android.net.Uri.fromFile(file).toString())
         MangaLibraryStore.updateProgress(this, bookId, chapter)
+        if (::bookmarkBtn.isInitialized) {
+            bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
+        }
         updateCounter()
     }
 
@@ -249,10 +274,41 @@ class EpubReaderActivity : Activity() {
             2 -> Triple("#F3E8D0", "#3B3123", "#A47B28")
             else -> Triple("#FAF5E8", "#1D1A15", "#B0892A")
         }
-        val imgFilter = if (theme == 1) "filter:brightness(0.9);" else ""
-        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:740px!important;margin:0 auto!important;padding:${dp(20)}px ${dp(22)}px ${dp(44)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;border-radius:8px;margin:12px auto;display:block;${imgFilter}}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;margin-top:0.8em!important;}';})();"
+        val bgColor = Color.parseColor(colors.first)
+        val fgColor = Color.parseColor(colors.second)
+        val accentColor = Color.parseColor(colors.third)
+        val mutedColor = if (theme == 1) Color.rgb(160, 155, 146) else Color.rgb(112, 104, 90)
+        val dividerColor = if (theme == 1) Color.rgb(38, 38, 38) else Color.rgb(228, 221, 204)
+        val trackColor = if (theme == 1) Color.rgb(55, 55, 55) else Color.rgb(225, 218, 200)
+        val isDark = theme == 1
+
+        if (::rootLayout.isInitialized) {
+            rootLayout.setBackgroundColor(bgColor)
+            topBar.setBackgroundColor(bgColor)
+            bottomPanel.setBackgroundColor(bgColor)
+            bottomDivider.setBackgroundColor(dividerColor)
+            titleView.setTextColor(fgColor)
+            backBtn.setTextColor(fgColor)
+            moreBtn.setTextColor(fgColor)
+            bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
+            counter.setTextColor(mutedColor)
+            clockView.setTextColor(mutedColor)
+            seekBar.progressTintList = ColorStateList.valueOf(accentColor)
+            seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
+            seekBar.progressBackgroundTintList = ColorStateList.valueOf(trackColor)
+            paperIcons.forEach { it.setTextColor(fgColor) }
+            window.statusBarColor = bgColor
+            window.navigationBarColor = bgColor
+            WindowCompat.getInsetsController(window, rootLayout).apply {
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
+            }
+        }
+
+        val imgFilter = if (isDark) "filter:brightness(0.9);" else ""
+        val css = "(function(){var s=document.getElementById('velmora-reader-style');if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}s.textContent='html,body{background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;}body{max-width:740px!important;margin:0 auto!important;padding:${dp(16)}px ${dp(22)}px ${dp(36)}px!important;font-family:serif!important;}p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}img,svg{max-width:100%!important;height:auto!important;border-radius:8px;margin:12px auto;display:block;${imgFilter}}a{color:${colors.third}!important;}h1,h2,h3,h4{line-height:1.3!important;color:inherit!important;margin-top:0.6em!important;}';})();"
         web.evaluateJavascript(css, null)
-        web.setBackgroundColor(Color.parseColor(colors.first))
+        web.setBackgroundColor(bgColor)
     }
 
     private fun move(delta: Int) {
@@ -317,15 +373,62 @@ class EpubReaderActivity : Activity() {
         }
     }
 
+    private fun bookmarkedChapters(): MutableSet<Int> {
+        val raw = prefs.getStringSet("bookmarks", emptySet()) ?: emptySet()
+        return raw.mapNotNull { it.toIntOrNull() }.toMutableSet()
+    }
+
+    private fun isBookmarked(index: Int): Boolean = bookmarkedChapters().contains(index)
+
+    private fun toggleBookmark(index: Int) {
+        val set = bookmarkedChapters()
+        val added = if (set.contains(index)) {
+            set.remove(index)
+            false
+        } else {
+            set.add(index)
+            true
+        }
+        prefs.edit().putStringSet("bookmarks", set.map { it.toString() }.toSet()).apply()
+        if (::bookmarkBtn.isInitialized) {
+            bookmarkBtn.text = if (added) "⚑" else "⚐"
+            applyReadingStyle()
+        }
+        Toast.makeText(
+            this,
+            if (added) "Capítulo ${index + 1} marcado" else "Marcador removido",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun cleanChapterTitle(rawTitle: String, index: Int): String {
+        val trimmed = rawTitle.trim()
+        val looksLikeCode = trimmed.isEmpty() ||
+            trimmed.length <= 4 && trimmed.none { it == ' ' } ||
+            trimmed.contains("_") ||
+            trimmed.endsWith(".xhtml", ignoreCase = true) ||
+            trimmed.endsWith(".html", ignoreCase = true) ||
+            trimmed.matches(Regex("^[a-zA-Z0-9_-]{1,8}$"))
+        return if (looksLikeCode) "Capítulo ${index + 1}" else trimmed
+    }
+
     private fun showContents() {
-        AlertDialog.Builder(this).setTitle("Sumário")
-            .setSingleChoiceItems(publication.chapters.mapIndexed { index, item ->
-                "${index + 1}. ${item.title}"
-            }.toTypedArray(), chapter) { dialog, which ->
+        val marks = bookmarkedChapters()
+        val labels = publication.chapters.mapIndexed { index, item ->
+            val mark = if (marks.contains(index)) "⚑  " else ""
+            "$mark${index + 1}. ${cleanChapterTitle(item.title, index)}"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Sumário e Marcadores")
+            .setSingleChoiceItems(labels, chapter) { dialog, which ->
                 chapter = which
+                if (::seekBar.isInitialized) seekBar.progress = chapter
                 ReadingTracker.recordPageTurn(this, bookId)
                 loadChapter()
                 dialog.dismiss()
+            }
+            .setNeutralButton(if (isBookmarked(chapter)) "Remover marcador" else "Marcar página") { _, _ ->
+                toggleBookmark(chapter)
             }
             .setNegativeButton("Fechar", null)
             .show()
