@@ -145,6 +145,7 @@ class EpubReaderActivity : FragmentActivity() {
     private lateinit var bottomPanel: LinearLayout
     private lateinit var rootLayout: FrameLayout
     private lateinit var titleView: TextView
+    private lateinit var chapterLabel: TextView
     private lateinit var bookmarkBtn: TextView
     private lateinit var seekBar: SeekBar
     private lateinit var clockView: TextView
@@ -218,17 +219,32 @@ class EpubReaderActivity : FragmentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
         }
-        topBar.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
+        val titleStack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(titleView, LinearLayout.LayoutParams(-1, -2))
+            chapterLabel = TextView(this@EpubReaderActivity).apply {
+                textSize = 10f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                text = "Capítulo ${chapter + 1}"
+                alpha = 0.78f
+            }
+            addView(chapterLabel, LinearLayout.LayoutParams(-1, -2))
+        }
+        topBar.addView(titleStack, LinearLayout.LayoutParams(0, -2, 1f))
         bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
             toggleBookmark(chapter)
         }
         topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+        val topPillWidth = minOf(
+            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
+            360
+        ).coerceAtLeast(260)
         rootLayout.addView(topBar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(56), Gravity.TOP
+            dp(topPillWidth), dp(62), Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply {
-            leftMargin = dp(12)
-            rightMargin = dp(12)
-            topMargin = dp(10)
+            topMargin = dp(16)
         })
 
         pageContainer = FrameLayout(this).apply {
@@ -394,10 +410,10 @@ class EpubReaderActivity : FragmentActivity() {
 
         if (::rootLayout.isInitialized) {
             rootLayout.setBackgroundColor(bgColor)
-            topBar.setBackgroundColor(bgColor)
+            topBar.background = readerPanel().apply {\n                setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())\n                setStroke(dp(1), if (isDark) 0x55FFFFFF.toInt() else 0x55877B68)\n            }
             bottomPanel.setBackgroundColor(bgColor)
             bottomDivider.setBackgroundColor(dividerColor)
-            titleView.setTextColor(fgColor)
+            titleView.setTextColor(fgColor)\n            if (::chapterLabel.isInitialized) chapterLabel.setTextColor(mutedColor)
             backBtn.setTextColor(fgColor)
             bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
             counter.setTextColor(mutedColor)
@@ -816,7 +832,7 @@ class EpubReaderActivity : FragmentActivity() {
         if (::counter.isInitialized && ::publication.isInitialized && publication.chapters.isNotEmpty()) {
             val total = publication.chapters.size
             val pct = (((chapter + 1) * 100f) / total).toInt().coerceIn(0, 100)
-            counter.text = if (subPageCount > 1) {
+            if (::chapterLabel.isInitialized) chapterLabel.text = \"Capítulo ${chapter + 1} • ${publication.chapters[chapter].title}\".take(120)\n            counter.text = if (subPageCount > 1) {
                 "$pct%  •  Cap. ${chapter + 1}/$total  •  Pág. ${subPage + 1}/$subPageCount"
             } else {
                 "$pct%  •  Capítulo ${chapter + 1} de $total"
@@ -868,7 +884,7 @@ class EpubReaderActivity : FragmentActivity() {
 
     private fun readerPanel() = android.graphics.drawable.GradientDrawable().apply {
         setColor(0xFF202321.toInt())
-        cornerRadius = dp(17).toFloat()
+        cornerRadius = dp(32).toFloat()
         setStroke(dp(1), 0xFF343936.toInt())
     }
 
