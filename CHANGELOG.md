@@ -1,3 +1,13 @@
+## Em desenvolvimento — Migração do leitor EPUB para Readium
+
+- Substituído o paginador manual em WebView/CSS pelo Readium Kotlin Toolkit 3.2.0, seguindo a arquitetura usada pelo Liseur.
+- O EPUB passa a usar paginação nativa do Readium, uma coluna por página, sem rolagem vertical e com transições animadas; o limite artificial de largura de texto foi removido.
+- Mantidos os controles próprios do Velmora, os temas claro/escuro/sépia, tamanho da fonte, entrelinha, sumário, marcadores e retomada da leitura.
+- O progresso agora é salvo como Locator do Readium, preservando a posição dentro do capítulo, não apenas o índice do capítulo.
+- A importação preserva o arquivo EPUB original para abrir diretamente no Readium; livros importados por versões anteriores recebem um arquivo EPUB reconstruído sem alterar os arquivos originais do usuário.
+- O motor CBR/OpenGL e a biblioteca não foram alterados.
+- **Validação pendente:** ainda é necessário concluir a compilação Android e testar a abertura, a paginação e a retomada em aparelho real.
+
 ## 0.1.0-beta47 — Redesign da biblioteca e configurações
 - Substituído o menu de configurações em popup por uma tela própria, com opções visuais claras e preferências persistentes.
 - Reorganizada a página inicial com hierarquia editorial e retomada de leitura somente quando existe progresso.
