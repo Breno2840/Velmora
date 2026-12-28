@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -111,6 +113,11 @@ class EpubReaderActivity : Activity() {
     private lateinit var backBtn: TextView
     private lateinit var moreBtn: TextView
     private val paperIcons = mutableListOf<TextView>()
+    private val chromeHandler = Handler(Looper.getMainLooper())
+    private val hideChromeRunnable = Runnable { setReaderChromeVisible(false) }
+    private var readerChromeVisible = true
+    private var touchDownX = 0f
+    private var touchDownY = 0f
     private var chapter = 0
     private var subPage = 0
     private var subPageCount = 1
@@ -187,6 +194,7 @@ class EpubReaderActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     applyReadingStyle()
+                    scheduleChromeHide()
                 }
             }
         }
@@ -195,6 +203,30 @@ class EpubReaderActivity : Activity() {
             seekBar.progress = chapter
         }
         pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
+        web.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    touchDownX = event.x
+                    touchDownY = event.y
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = kotlin.math.abs(event.x - touchDownX)
+                    val dy = kotlin.math.abs(event.y - touchDownY)
+                    val tapSlop = dp(18)
+                    val inCenter = event.x in (web.width * 0.30f)..(web.width * 0.70f) &&
+                        event.y in (web.height * 0.25f)..(web.height * 0.75f)
+                    if (dx < tapSlop && dy < tapSlop && inCenter) {
+                        toggleReaderChrome()
+                    }
+                }
+            }
+            false
+        }
+        web.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if ((right - left) != (oldRight - oldLeft) || (bottom - top) != (oldBottom - oldTop)) {
+                if (pageLayoutReady) web.post { applyReadingStyle() }
+            }
+        }
         rootLayout.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // Subtle divider above bottom controls
@@ -278,6 +310,7 @@ class EpubReaderActivity : Activity() {
 
         rootLayout.addView(bottomPanel)
         setContentView(rootLayout)
+        scheduleChromeHide()
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -286,6 +319,34 @@ class EpubReaderActivity : Activity() {
         ViewCompat.requestApplyInsets(rootLayout)
         applyReadingStyle()
         loadChapter()
+    }
+
+    private fun setReaderChromeVisible(visible: Boolean) {
+        if (!::topBar.isInitialized || !::bottomPanel.isInitialized || !::bottomDivider.isInitialized) return
+        readerChromeVisible = visible
+        val visibility = if (visible) View.VISIBLE else View.GONE
+        topBar.visibility = visibility
+        bottomPanel.visibility = visibility
+        bottomDivider.visibility = visibility
+        if (visible) {
+            chromeHandler.removeCallbacks(hideChromeRunnable)
+            chromeHandler.postDelayed(hideChromeRunnable, CHROME_HIDE_DELAY_MS)
+        }
+        if (::web.isInitialized) web.post { applyReadingStyle() }
+    }
+
+    private fun toggleReaderChrome() {
+        if (readerChromeVisible) {
+            chromeHandler.removeCallbacks(hideChromeRunnable)
+            setReaderChromeVisible(false)
+        } else {
+            setReaderChromeVisible(true)
+        }
+    }
+
+    private fun scheduleChromeHide() {
+        chromeHandler.removeCallbacks(hideChromeRunnable)
+        chromeHandler.postDelayed(hideChromeRunnable, CHROME_HIDE_DELAY_MS)
     }
 
     private fun loadChapter() {
@@ -341,7 +402,7 @@ class EpubReaderActivity : Activity() {
         }
 
         val imgFilter = if (isDark) "filter:brightness(0.9);" else ""
-        val padH = dp(22)
+        val padH = dp(18)
         val padV = dp(16)
         val css = "(function(){" +
             "var s=document.getElementById('velmora-reader-style');" +
@@ -671,6 +732,7 @@ class EpubReaderActivity : Activity() {
     }
 
     override fun onDestroy() {
+        chromeHandler.removeCallbacksAndMessages(null)
         if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
         if (::bookId.isInitialized && ::publication.isInitialized) saveCurrentPage()
         if (::web.isInitialized) web.destroy()
@@ -679,5 +741,6 @@ class EpubReaderActivity : Activity() {
 
     companion object {
         const val EXTRA_ID = "epub_id"
+        private const val CHROME_HIDE_DELAY_MS = 3_500L
     }
 }
