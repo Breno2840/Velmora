@@ -944,7 +944,7 @@ class EpubReaderActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_ID = "epub_id"
-        private const val CHROME_HIDE_DELAY_MS = 3_500L
+        private const val CHROME_HIDE_DELAY_MS = 8_000L
         private const val NAVIGATOR_TAG = "VelmoraReadiumEpubNavigator"
     }
 }
