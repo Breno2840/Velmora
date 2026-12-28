@@ -411,19 +411,19 @@ class EpubReaderActivity : Activity() {
             "if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}" +
             "var h=window.innerHeight||1;" +
             "s.textContent='html{box-sizing:border-box!important;width:100vw!important;height:100vh!important;" +
-            "margin:0!important;padding:\${verticalGutterCssPx}px \${horizontalGutterCssPx}px!important;" +
-            "background:\${colors.first}!important;color:\${colors.second}!important;" +
-            "column-width:calc(100vw - \${horizontalGutterCssPx * 2}px)!important;" +
-            "column-gap:\${horizontalGutterCssPx * 2}px!important;column-fill:auto!important;" +
+            "margin:0!important;padding:${verticalGutterCssPx}px ${horizontalGutterCssPx}px!important;" +
+            "background:${colors.first}!important;color:${colors.second}!important;" +
+            "column-width:calc(100vw - ${horizontalGutterCssPx * 2}px)!important;" +
+            "column-gap:${horizontalGutterCssPx * 2}px!important;column-fill:auto!important;" +
             "overflow-x:auto!important;overflow-y:hidden!important;}" +
-            "html,body{font-size:\${fontSize}px!important;line-height:\${lineHeight}!important;}" +
-            "body{box-sizing:border-box!important;width:100%!important;height:calc(100vh - \${verticalGutterCssPx * 2}px)!important;" +
+            "html,body{font-size:${fontSize}px!important;line-height:${lineHeight}!important;}" +
+            "body{box-sizing:border-box!important;width:100%!important;height:calc(100vh - ${verticalGutterCssPx * 2}px)!important;" +
             "min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;" +
             "overflow:visible!important;font-family:serif!important;background:transparent!important;color:inherit!important;}" +
             "p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}" +
-            "img,svg,figure{max-width:100%!important;max-height:'+(h-\${verticalGutterCssPx * 2})+'px!important;" +
-            "height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;\${imgFilter}}" +
-            "a{color:\${colors.third}!important;}" +
+            "img,svg,figure{max-width:100%!important;max-height:'+(h-${verticalGutterCssPx * 2})+'px!important;" +
+            "height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;${imgFilter}}" +
+            "a{color:${colors.third}!important;}" +
             "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
             "return true;" +
             "})();"
