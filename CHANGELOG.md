@@ -1,5 +1,7 @@
 ## Em desenvolvimento — Ajustes do leitor EPUB
 
+- Barra inferior agora acompanha a posição real do Readium no EPUB, com indicador de posição/total e porcentagem, em vez de ficar presa ao capítulo.
+
 - Aumentado de 3,5 para 8 segundos o tempo de exibição automática das pílulas de controles, dando mais tempo para ajustar a leitura.
 
 - Barras superior e inferior redesenhadas como pílulas flutuantes com cantos amplamente arredondados e fundo translúcido.
