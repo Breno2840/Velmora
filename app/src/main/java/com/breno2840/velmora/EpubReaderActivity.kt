@@ -402,35 +402,61 @@ class EpubReaderActivity : Activity() {
         }
 
         val imgFilter = if (isDark) "filter:brightness(0.9);" else ""
-        val padH = dp(18)
-        val padV = dp(16)
+        // WebView CSS values are CSS pixels. dp() returns physical Android pixels,
+        // which previously inflated the EPUB gutters and squeezed the text column.
+        val horizontalGutterCssPx = 18
+        val verticalGutterCssPx = 16
         val css = "(function(){" +
             "var s=document.getElementById('velmora-reader-style');" +
             "if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}" +
-            "var w=window.innerWidth;var h=window.innerHeight;" +
-            "s.textContent='html,body{margin:0!important;padding:0!important;background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;height:'+h+'px!important;overflow:hidden!important;}" +
-            "body{box-sizing:border-box!important;width:'+w+'px!important;padding:${padV}px ${padH}px!important;font-family:serif!important;" +
-            "column-width:'+(w-${padH * 2})+'px!important;column-gap:${padH * 2}px!important;column-fill:auto!important;}" +
+            "var h=window.innerHeight||1;" +
+            "s.textContent='html{box-sizing:border-box!important;width:100vw!important;height:100vh!important;" +
+            "margin:0!important;padding:\${verticalGutterCssPx}px \${horizontalGutterCssPx}px!important;" +
+            "background:\${colors.first}!important;color:\${colors.second}!important;" +
+            "column-width:calc(100vw - \${horizontalGutterCssPx * 2}px)!important;" +
+            "column-gap:\${horizontalGutterCssPx * 2}px!important;column-fill:auto!important;" +
+            "overflow-x:auto!important;overflow-y:hidden!important;}" +
+            "html,body{font-size:\${fontSize}px!important;line-height:\${lineHeight}!important;}" +
+            "body{box-sizing:border-box!important;width:100%!important;height:calc(100vh - \${verticalGutterCssPx * 2}px)!important;" +
+            "min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;" +
+            "overflow:visible!important;font-family:serif!important;background:transparent!important;color:inherit!important;}" +
             "p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}" +
-            "img,svg,figure{max-width:100%!important;max-height:'+(h-${padV * 3})+'px!important;height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;${imgFilter}}" +
-            "a{color:${colors.third}!important;}" +
+            "img,svg,figure{max-width:100%!important;max-height:'+(h-\${verticalGutterCssPx * 2})+'px!important;" +
+            "height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;\${imgFilter}}" +
+            "a{color:\${colors.third}!important;}" +
             "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
-            "var w2=window.innerWidth||1;" +
-            "var total=Math.max(1,Math.ceil(Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)/w2));" +
-            "return total;" +
+            "return true;" +
             "})();"
-        web.evaluateJavascript(css) { result ->
-            val parsed = result?.trim()?.toIntOrNull()
-            if (parsed != null && parsed >= 1) {
-                subPageCount = parsed
+        web.evaluateJavascript(css) {
+            web.postDelayed({ measurePagination() }, 120)
+        }
+        web.setBackgroundColor(bgColor)
+    }
+
+    private fun measurePagination(attempt: Int = 0) {
+        if (!::web.isInitialized) return
+        val script = "(function(){" +
+            "var imgs=[].slice.call(document.images||[]);" +
+            "var ready=(!document.fonts||document.fonts.status==='loaded')&&imgs.every(function(i){return i.complete;});" +
+            "if(!ready)return -1;" +
+            "var w=window.innerWidth||1;" +
+            "return Math.max(1,Math.ceil((document.documentElement.scrollWidth||w)/w));" +
+            "})();"
+        web.evaluateJavascript(script) { result ->
+            val pages = result?.trim()?.toIntOrNull()
+            if ((pages == null || pages < 1) && attempt < 24) {
+                web.postDelayed({ measurePagination(attempt + 1) }, 125)
+                return@evaluateJavascript
+            }
+            if (pages != null && pages > 0) {
+                subPageCount = pages
                 if (subPage >= subPageCount) subPage = subPageCount - 1
                 pageLayoutReady = true
-                web.scrollTo(subPage * web.width, 0)
+                web.evaluateJavascript("window.scrollTo(" + subPage + " * (window.innerWidth||1),0);", null)
                 saveCurrentPage()
                 updateCounter()
             }
         }
-        web.setBackgroundColor(bgColor)
     }
 
     /**
@@ -443,7 +469,7 @@ class EpubReaderActivity : Activity() {
         val targetSub = subPage + delta
         if (targetSub in 0 until subPageCount) {
             subPage = targetSub
-            web.scrollTo(subPage * web.width, 0)
+            web.evaluateJavascript("window.scrollTo(" + subPage + " * (window.innerWidth||1),0);", null)
             saveCurrentPage()
             ReadingTracker.recordPageTurn(this, bookId)
             updateCounter()
