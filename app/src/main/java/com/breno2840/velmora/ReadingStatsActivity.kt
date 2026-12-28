@@ -49,7 +49,7 @@ class ReadingStatsActivity : Activity() {
             contentDescription = "Voltar"
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dp(44), dp(48)))
-        toolbar.addView(VelmoraUi.text(this, "Seu ritmo", 20, VelmoraUi.Text, true))
+        toolbar.addView(VelmoraUi.text(this, "Sua jornada", 20, VelmoraUi.Text, true))
         root.addView(toolbar)
 
         val scroll = ScrollView(this).apply {
@@ -85,13 +85,13 @@ class ReadingStatsActivity : Activity() {
             setPadding(dp(20), dp(20), dp(20), dp(20))
             background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Raised, 24, true)
         }
-        hero.addView(VelmoraUi.section(this, "TEMPO DE LEITURA"))
+        hero.addView(VelmoraUi.section(this, "TEMPO TOTAL DE LEITURA"))
         hero.addView(VelmoraUi.text(this, ReadingTracker.formatDuration(totalTime), 38, VelmoraUi.Text, true).apply {
             setPadding(0, dp(12), 0, dp(5))
         })
         hero.addView(VelmoraUi.text(
             this,
-            "$sessions sessões • $pages páginas ou capítulos virados",
+            "Seu tempo acumulado dentro das histórias.",
             12,
             VelmoraUi.Muted
         ))
@@ -106,13 +106,26 @@ class ReadingStatsActivity : Activity() {
         stats.addView(statCard("CONQUISTAS", "$unlocked/${achievements.size}"), statsParams(2))
         content.addView(stats)
 
-        content.addView(VelmoraUi.section(this, "CONQUISTAS"))
-        content.addView(VelmoraUi.text(
-            this,
-            "Marcos da sua jornada de leitura.",
-            13,
-            VelmoraUi.Muted
-        ).apply { setPadding(0, dp(7), 0, dp(14)) })
+        val achievementHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val heading = LinearLayout(this@ReadingStatsActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(VelmoraUi.section(this@ReadingStatsActivity, "CONQUISTAS"))
+            addView(VelmoraUi.text(this@ReadingStatsActivity, "Pequenos marcos da sua jornada.", 12, VelmoraUi.Muted).apply {
+                setPadding(0, dp(6), 0, 0)
+            })
+        }
+        achievementHeader.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        achievementHeader.addView(VelmoraUi.text(this, "$unlocked/${achievements.size}", 13, VelmoraUi.Primary, true))
+        content.addView(achievementHeader)
+        content.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = achievements.size.coerceAtLeast(1)
+            progress = unlocked
+            progressTintList = ColorStateList.valueOf(VelmoraUi.Primary)
+            progressBackgroundTintList = ColorStateList.valueOf(VelmoraUi.Track)
+        }, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(13); bottomMargin = dp(15) })
         achievements.forEach { achievement ->
             content.addView(achievementCard(achievement), LinearLayout.LayoutParams(-1, -2).apply {
                 bottomMargin = dp(10)
@@ -120,7 +133,7 @@ class ReadingStatsActivity : Activity() {
         }
         content.addView(VelmoraUi.text(
             this,
-            "O tempo é contado enquanto o leitor está aberto.",
+            "O tempo é contabilizado enquanto uma publicação está aberta no leitor.",
             11,
             VelmoraUi.Muted
         ).apply {
