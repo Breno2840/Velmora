@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.zip.ZipInputStream
@@ -111,8 +112,12 @@ object MangaLibraryStore {
                 onProgress(ImportProgress("Importando livro EPUB…"))
                 val epubDir = File(directory, "epub").apply { mkdirs() }
                 var entries = 0
+                val originalArchive = File(directory, "source.epub")
                 context.contentResolver.openInputStream(uris.first())?.use { raw ->
-                    ZipInputStream(raw).use { zip ->
+                    FileOutputStream(originalArchive).use { output -> raw.copyTo(output) }
+                } ?: error("Não foi possível abrir o EPUB.")
+                require(originalArchive.length() <= MAX_IMPORT_BYTES) { "O EPUB ultrapassa o limite de importação de 1 GB." }
+                ZipInputStream(FileInputStream(originalArchive)).use { zip ->
                         var entry = zip.nextEntry
                         while (entry != null) {
                             if (!entry.isDirectory) {
@@ -140,8 +145,7 @@ object MangaLibraryStore {
                             zip.closeEntry()
                             entry = zip.nextEntry
                         }
-                    }
-                } ?: error("Não foi possível abrir o EPUB.")
+                }
                 val publication = com.breno2840.velmora.epub.EpubPublication.open(epubDir)
                 require(publication.chapters.isNotEmpty()) { "Este EPUB não contém capítulos legíveis." }
                 val digest = MessageDigest.getInstance("SHA-256")
@@ -157,7 +161,7 @@ object MangaLibraryStore {
                 if (duplicate != null) throw DuplicateImportException(duplicate.title)
                 val item = MangaItem(id, publication.title.ifBlank { firstName.substringBeforeLast('.') }, emptyList(),
                     contentHash = hash, contentType = "epub", contentPath = epubDir.absolutePath,
-                    contentCount = publication.chapters.size)
+                    sourcePath = originalArchive.absolutePath, contentCount = publication.chapters.size)
                 save(context, all(context) + item)
                 return item
             }
