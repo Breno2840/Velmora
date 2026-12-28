@@ -1,3 +1,9 @@
+## Em desenvolvimento — Indicador discreto da busca automática
+
+- Transformado o aviso de busca em uma pequena pílula flutuante, com indicador circular e animação suave.
+- Retirado o aviso do fluxo vertical da tela: ele aparece sobre a biblioteca e não desloca nem reposiciona os livros.
+- Mantida a varredura automática e a atualização da biblioteca ao concluir.
+
 ## Em desenvolvimento — Biblioteca sem importação manual
 
 - Removido o botão flutuante de adicionar/importar livros e a ação duplicada no menu.
