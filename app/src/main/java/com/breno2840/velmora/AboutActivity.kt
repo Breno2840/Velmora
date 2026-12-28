@@ -16,11 +16,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class AboutActivity : Activity() {
-    private val bg=Color.rgb(17,18,20)
-    private val surface=Color.rgb(27,29,32)
-    private val accent=Color.rgb(199,169,138)
-    private val mainText=Color.rgb(242,238,233)
-    private val muted=Color.rgb(167,162,156)
+    private val bg=Color.rgb(14,14,14)
+    private val surface=Color.rgb(22,22,22)
+    private val accent=Color.rgb(242,201,76)
+    private val mainText=Color.rgb(245,243,238)
+    private val muted=Color.rgb(154,150,143)
     private data class LicenseEntry(val name:String,val version:String,val license:String,val asset:String,val detail:String)
     private val entries=listOf(
         LicenseEntry("Material Components for Android","1.13.0","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Componentes visuais e elementos de interface."),
@@ -55,7 +55,7 @@ class AboutActivity : Activity() {
         body.addView(section("CRÉDITOS"),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(27);bottomMargin=dp(10)})
         listOf("Desenvolvimento" to "Breno2840","Plataforma" to "Android nativo · Kotlin","Projeto" to "Biblioteca local, leitura e organização offline").forEach{body.addView(row(it.first,it.second))}
         body.addView(section("LICENÇA DO VELMORA"),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(27);bottomMargin=dp(10)})
-        body.addView(row("Velmora · Todos os direitos reservados","Copyright © 2026 Breno2840\\nLicença proprietária").apply {
+        body.addView(row("Velmora · Todos os direitos reservados","Copyright © 2026 Breno2840 · Licença proprietária").apply {
             isClickable=true
             isFocusable=true
             setOnClickListener { showOwnLicense() }
@@ -72,13 +72,30 @@ class AboutActivity : Activity() {
     private fun showOwnLicense(){
         val value=runCatching{assets.open("licenses/velmora-proprietary.txt").bufferedReader().use{it.readText()}}
             .getOrElse{"Não foi possível abrir o texto desta licença."}
-        val content=TextView(this).apply{text=value;textSize=11f;setTextColor(mainText);typeface=Typeface.MONOSPACE;setPadding(dp(18),dp(14),dp(18),dp(14));setTextIsSelectable(true)}
-        AlertDialog.Builder(this).setTitle("Velmora · Licença proprietária").setView(ScrollView(this).apply{addView(content)}).setPositiveButton("Fechar",null).show()
+        val content=TextView(this).apply{text=value;textSize=12f;setTextColor(mainText);typeface=Typeface.create("sans-serif",Typeface.NORMAL);setLineSpacing(dp(3).toFloat(),1f);setPadding(dp(18),dp(16),dp(18),dp(16));setTextIsSelectable(true)}
+         showLicenseDialog("Velmora · Licença proprietária", content)
     }
     private fun showLicense(entry:LicenseEntry){
         val value=runCatching{assets.open(entry.asset).bufferedReader().use{it.readText()}}.getOrElse{"Não foi possível abrir o texto desta licença."}
         val content=TextView(this).apply{text=value;textSize=11f;setTextColor(mainText);typeface=Typeface.MONOSPACE;setPadding(dp(18),dp(14),dp(18),dp(14));setTextIsSelectable(true)}
-        AlertDialog.Builder(this).setTitle("${entry.name} · ${entry.license}").setView(ScrollView(this).apply{addView(content)}).setPositiveButton("Fechar",null).show()
+         showLicenseDialog("${entry.name} · ${entry.license}", content)
+    }
+    private fun showLicenseDialog(title: String, content: TextView) {
+        val scroll = ScrollView(this).apply {
+            addView(content)
+            setBackgroundColor(surface)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(scroll)
+            .setPositiveButton("Fechar", null)
+            .create()
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(rounded(surface, dp(20)))
+        dialog.window?.setLayout(
+            minOf(resources.displayMetrics.widthPixels - dp(36), dp(520)),
+            minOf(resources.displayMetrics.heightPixels - dp(140), dp(620))
+        )
     }
     private fun row(title:String,detail:String)=LinearLayout(this).apply{
         orientation=LinearLayout.VERTICAL;setPadding(dp(15),dp(13),dp(15),dp(13));background=rounded(surface,dp(14))
