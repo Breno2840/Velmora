@@ -187,7 +187,6 @@ class EpubReaderActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     applyReadingStyle()
-                    applyReadingStyle()
                 }
             }
         }
