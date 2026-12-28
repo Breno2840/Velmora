@@ -224,14 +224,14 @@ class MainActivity : Activity() {
             setBackgroundColor(navBar)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        bottom.addView(navItem("📖", "Biblioteca", true) {
+        bottom.addView(navItem(R.drawable.ic_nav_library, "Biblioteca", true) {
             homeScroll.smoothScrollTo(0, 0)
         }, LinearLayout.LayoutParams(0, dp(56), 1f))
-        bottom.addView(navItem("📊", "Estatísticas", false) {
+        bottom.addView(navItem(R.drawable.ic_nav_statistics, "Estatísticas", false) {
             startActivity(Intent(this@MainActivity, ReadingStatsActivity::class.java))
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         }, LinearLayout.LayoutParams(0, dp(56), 1f))
-        bottom.addView(navItem("⚙", "Ajustes", false) {
+        bottom.addView(navItem(R.drawable.ic_nav_settings, "Ajustes", false) {
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         }, LinearLayout.LayoutParams(0, dp(56), 1f))
@@ -952,21 +952,26 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         }
 
-    private fun navItem(symbol: String, title: String, selected: Boolean, onClick: () -> Unit): View {
+    private fun navItem(iconRes: Int, title: String, selected: Boolean, onClick: () -> Unit): View {
+        val tint = if (selected) primary else muted
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             isClickable = true
             isFocusable = true
+            contentDescription = title
             setOnClickListener {
                 VelmoraUi.animatePress(this)
                 onClick()
             }
         }
-        box.addView(VelmoraUi.text(this, symbol, 18, if (selected) primary else muted, bold = selected).apply {
-            gravity = Gravity.CENTER
-        })
-        box.addView(VelmoraUi.text(this, title, 11, if (selected) primary else muted, bold = selected).apply {
+        box.addView(ImageView(this).apply {
+            setImageResource(iconRes)
+            imageTintList = android.content.res.ColorStateList.valueOf(tint)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
+        }, LinearLayout.LayoutParams(dp(24), dp(24)))
+        box.addView(VelmoraUi.text(this, title, 11, tint, bold = selected).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(3), 0, 0)
         })
