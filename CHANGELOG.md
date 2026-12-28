@@ -1,3 +1,12 @@
+## Em desenvolvimento — Refinamento das configurações, licenças e conquistas
+
+- Simplificada a área de aparência: removida a escolha entre capas e lombadas da tela de configurações; incluída uma entrada de Temas como espaço reservado para personalização futura.
+- Reorganizada a tela de configurações com hierarquia mais clara, cartões consistentes e grupos de preferências mais fáceis de localizar.
+- Redesenhada a tela Sobre: créditos, licença própria e licenças de terceiros aparecem em seções separadas.
+- Melhorada a leitura dos textos integrais das licenças, com diálogo dimensionado, tipografia confortável e rolagem.
+- Reorganizada a tela de estatísticas e conquistas, com resumo do progresso e indicadores mais claros.
+- Corrigido o texto da conquista inicial de leitura.
+
 ## Em desenvolvimento — Ícones vetoriais da navegação inferior
 
 - Substituídos os símbolos que eram renderizados como emojis por ícones vetoriais monocromáticos de biblioteca, estatísticas e ajustes.
