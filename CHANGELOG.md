@@ -1,3 +1,10 @@
+## Em desenvolvimento — Licença proprietária do Velmora
+
+- Definida a licença própria do projeto como proprietária, com todos os direitos reservados a Breno2840.
+- Adicionado o arquivo `LICENSE` na raiz do repositório e o texto correspondente aos recursos do aplicativo.
+- A tela Sobre agora apresenta a licença do Velmora separadamente das licenças das bibliotecas de terceiros.
+- As dependências continuam regidas por suas respectivas licenças.
+
 ## Em desenvolvimento — Ajustes do leitor EPUB
 
 - Barra inferior agora acompanha a posição real do Readium no EPUB, com indicador de página/total e porcentagem; o percentual é arredondado e chega a 100% no fim da leitura.
