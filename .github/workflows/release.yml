@@ -141,7 +141,7 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
-          gradle --no-daemon assembleRelease
+          gradle --no-daemon --stacktrace assembleRelease
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
