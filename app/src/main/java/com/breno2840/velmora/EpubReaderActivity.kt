@@ -562,6 +562,7 @@ class EpubReaderActivity : FragmentActivity() {
         }.takeIf { it >= 0 }
     }
 
+    @OptIn(ExperimentalReadiumApi::class)
     private fun move(delta: Int) {
         val nav = navigator ?: return
         val moved = if (delta > 0) nav.goForward(animated = true) else nav.goBackward(animated = true)
