@@ -1,5 +1,7 @@
 ## Em desenvolvimento — Ajustes do leitor EPUB
 
+- Aumentado de 3,5 para 8 segundos o tempo de exibição automática das pílulas de controles, dando mais tempo para ajustar a leitura.
+
 - Barras superior e inferior redesenhadas como pílulas flutuantes com cantos amplamente arredondados e fundo translúcido.
 - Título do livro e capítulo reunidos na pílula superior, com marcador de capítulo discreto.
 - Área de leitura e controles respeitam os recortes físicos da tela (notch/câmera), mantendo o modo imersivo.
