@@ -455,15 +455,7 @@ class EpubReaderActivity : FragmentActivity() {
                     ?: error("O navegador EPUB não foi criado.")
                 pageLayoutReady = true
                 navigator?.let { nav ->
-                    @OptIn(ExperimentalReadiumApi::class)
-                    nav.addInputListener(DirectionalNavigationAdapter(nav, animatedTransition = true))
-                    @OptIn(ExperimentalReadiumApi::class)
-                    nav.addInputListener(object : InputListener {
-                        override fun onTap(event: TapEvent): Boolean {
-                            toggleReaderChrome()
-                            return true
-                        }
-                    })
+                    installNavigatorInput(nav)
                     lifecycleScope.launch {
                         repeatOnLifecycle(Lifecycle.State.STARTED) {
                             nav.currentLocator.collect { locator ->
@@ -498,6 +490,17 @@ class EpubReaderActivity : FragmentActivity() {
                 finish()
             }
         }
+    }
+
+    @OptIn(ExperimentalReadiumApi::class)
+    private fun installNavigatorInput(nav: EpubNavigatorFragment) {
+        nav.addInputListener(DirectionalNavigationAdapter(nav, animatedTransition = true))
+        nav.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean {
+                toggleReaderChrome()
+                return true
+            }
+        })
     }
 
     private suspend fun parseReadiumPublication(archive: File): Publication {
