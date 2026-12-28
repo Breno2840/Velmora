@@ -114,9 +114,19 @@ object MangaLibraryStore {
                 var entries = 0
                 val originalArchive = File(directory, "source.epub")
                 context.contentResolver.openInputStream(uris.first())?.use { raw ->
-                    FileOutputStream(originalArchive).use { output -> raw.copyTo(output) }
+                    FileOutputStream(originalArchive).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var copied = 0L
+                        var count: Int
+                        while (raw.read(buffer).also { count = it } > 0) {
+                            copied += count
+                            require(copied <= MAX_IMPORT_BYTES) {
+                                "O EPUB ultrapassa o limite de importação de 1 GB."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
                 } ?: error("Não foi possível abrir o EPUB.")
-                require(originalArchive.length() <= MAX_IMPORT_BYTES) { "O EPUB ultrapassa o limite de importação de 1 GB." }
                 ZipInputStream(FileInputStream(originalArchive)).use { zip ->
                         var entry = zip.nextEntry
                         while (entry != null) {
