@@ -184,23 +184,31 @@ class MainActivity : Activity() {
         mainColumn.addView(VelmoraUi.divider(this))
         buildTabs()
 
-        // Import / Scan status banner
+        // Scan status: floating pill, independent from the library layout.
         importStatus = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = VelmoraUi.card(this@MainActivity, surface, 14, stroke = true)
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(9), dp(16), dp(9))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(24).toFloat()
+                setColor(Color.argb(248, Color.red(surface), Color.green(surface), Color.blue(surface)))
+                setStroke(dp(1), dividerColor)
+            }
+            elevation = dp(8).toFloat()
+            alpha = 0f
+            scaleX = 0.96f
+            scaleY = 0.96f
             visibility = View.GONE
         }
-        importStatusText = VelmoraUi.text(this, "Preparando importação…", 12, textColor, bold = true)
-        importStatus.addView(importStatusText)
-        importStatus.addView(
-            ProgressBar(this).apply { isIndeterminate = true },
-            LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(8) }
-        )
-        mainColumn.addView(importStatus, LinearLayout.LayoutParams(-1, -2).apply {
-            leftMargin = dp(20)
-            rightMargin = dp(20)
-            topMargin = dp(12)
+        val scanIndicator = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(primary)
+        }
+        importStatus.addView(scanIndicator, LinearLayout.LayoutParams(dp(16), dp(16)))
+        importStatusText = VelmoraUi.text(this, "Procurando publicações…", 12, textColor, bold = true)
+        importStatus.addView(importStatusText, LinearLayout.LayoutParams(-2, -2).apply {
+            leftMargin = dp(10)
         })
 
         // Book list scroll area
@@ -238,10 +246,17 @@ class MainActivity : Activity() {
         mainColumn.addView(bottom)
 
         root.addView(mainColumn, FrameLayout.LayoutParams(-1, -1))
+        root.addView(importStatus, FrameLayout.LayoutParams(-2, dp(42), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(108)
+        })
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             mainColumn.setPadding(0, bars.top, 0, bars.bottom)
+            (importStatus.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+                params.topMargin = bars.top + dp(108)
+                importStatus.layoutParams = params
+            }
             insets
         }
         ViewCompat.requestApplyInsets(root)
@@ -802,15 +817,39 @@ class MainActivity : Activity() {
         if (scanInProgress || !hasStorageAccess()) return
         scanInProgress = true
         if (::importStatus.isInitialized) {
+            importStatusText.text = "Procurando publicações…"
+            importStatus.animate().cancel()
             importStatus.visibility = View.VISIBLE
-            importStatusText.text = "Procurando publicações no dispositivo…"
+            importStatus.bringToFront()
+            importStatus.alpha = 0f
+            importStatus.scaleX = 0.96f
+            importStatus.scaleY = 0.96f
+            importStatus.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(180)
+                .start()
         }
         executor.execute {
             val result = runCatching { MangaLibraryStore.scanStorage(this) }
             runOnUiThread {
                 scanInProgress = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (::importStatus.isInitialized) importStatus.visibility = View.GONE
+                if (::importStatus.isInitialized) {
+                    importStatus.animate().cancel()
+                    importStatus.animate()
+                        .alpha(0f)
+                        .scaleX(0.98f)
+                        .scaleY(0.98f)
+                        .setDuration(150)
+                        .withEndAction {
+                            importStatus.visibility = View.GONE
+                            importStatus.scaleX = 1f
+                            importStatus.scaleY = 1f
+                        }
+                        .start()
+                }
                 refreshLibrary(animate = false)
                 result.onSuccess { count ->
                     if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s).", Toast.LENGTH_LONG).show()
