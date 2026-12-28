@@ -1,3 +1,9 @@
+## Em desenvolvimento — Ajustes do leitor EPUB
+
+- Ativado o modo imersivo para ocultar as barras do sistema durante a leitura, restaurando-o quando a janela recupera o foco.
+- Área de leitura agora ocupa a tela inteira; barra superior e controles inferiores ficam sobrepostos sem redimensionar a página.
+- Barra inferior transformada em uma pílula flutuante compacta, centralizada e adaptada ao tema claro/escuro/sépia.
+
 ## Em desenvolvimento — Migração do leitor EPUB para Readium
 
 - Substituído o paginador manual em WebView/CSS pelo Readium Kotlin Toolkit 3.2.0, seguindo a arquitetura usada pelo Liseur.
