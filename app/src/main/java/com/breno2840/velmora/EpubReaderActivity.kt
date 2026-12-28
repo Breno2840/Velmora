@@ -438,7 +438,7 @@ class EpubReaderActivity : Activity() {
         val script = "(function(){" +
             "var imgs=[].slice.call(document.images||[]);" +
             "var ready=(!document.fonts||document.fonts.status==='loaded')&&imgs.every(function(i){return i.complete;});" +
-            "if(!ready && attempt<24)return -1;" +
+            "if(!ready && " + attempt + "<24)return -1;" +
             "var w=window.innerWidth||1;" +
             "return Math.max(1,Math.ceil((document.documentElement.scrollWidth||w)/w));" +
             "})();"
