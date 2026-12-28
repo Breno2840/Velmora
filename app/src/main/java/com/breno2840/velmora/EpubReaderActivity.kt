@@ -142,7 +142,7 @@ class EpubReaderActivity : FragmentActivity() {
     private lateinit var counter: TextView
     private lateinit var topBar: LinearLayout
     private lateinit var bottomPanel: LinearLayout
-    private lateinit var rootLayout: LinearLayout
+    private lateinit var rootLayout: FrameLayout
     private lateinit var titleView: TextView
     private lateinit var bookmarkBtn: TextView
     private lateinit var seekBar: SeekBar
@@ -199,8 +199,8 @@ class EpubReaderActivity : FragmentActivity() {
         applyKeepScreenOn()
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        rootLayout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        rootLayout = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
         }
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -222,17 +222,26 @@ class EpubReaderActivity : FragmentActivity() {
             toggleBookmark(chapter)
         }
         topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
-        rootLayout.addView(topBar)
+        rootLayout.addView(topBar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(56), Gravity.TOP
+        ).apply {
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+            topMargin = dp(10)
+        })
 
         pageContainer = FrameLayout(this).apply {
             id = View.generateViewId()
             setBackgroundColor(Color.parseColor("#FAF5E8"))
         }
-        rootLayout.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
+        rootLayout.addView(pageContainer, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
 
         // Subtle divider above bottom controls
         bottomDivider = View(this)
-        rootLayout.addView(bottomDivider, LinearLayout.LayoutParams(-1, dp(1)))
+        bottomDivider.visibility = View.GONE
 
         // Seamless bottom control bar matching the page theme
         bottomPanel = LinearLayout(this).apply {
@@ -309,15 +318,20 @@ class EpubReaderActivity : FragmentActivity() {
         iconBar.addView(paperAction("›", 24) { move(1); seekBar.progress = chapter })
         bottomPanel.addView(iconBar)
 
-        rootLayout.addView(bottomPanel)
+        bottomPanel.background = readerPanel()
+        rootLayout.addView(bottomPanel, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply {
+            leftMargin = dp(18)
+            rightMargin = dp(18)
+            bottomMargin = dp(18)
+        })
         setContentView(rootLayout)
         scheduleChromeHide()
-        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(rootLayout)
+        // Keep the EPUB viewport edge-to-edge. Overlay controls never affect its size.
+        enterImmersiveMode()
         applyReadingStyle()
         openReadium(item)
     }
@@ -388,9 +402,11 @@ class EpubReaderActivity : FragmentActivity() {
             seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
             seekBar.progressBackgroundTintList = ColorStateList.valueOf(trackColor)
             paperIcons.forEach { it.setTextColor(fgColor) }
-            window.statusBarColor = bgColor
-            window.navigationBarColor = bgColor
-            WindowCompat.getInsetsController(window, rootLayout).apply {
+            bottomPanel.background = readerPanel().apply {
+                setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())
+                setStroke(dp(1), if (isDark) 0x55FFFFFF else 0x55877B68)
+            }
+            WindowCompat.getInsetsController(window, window.decorView).apply {
                 isAppearanceLightStatusBars = !isDark
                 isAppearanceLightNavigationBars = !isDark
             }
@@ -802,6 +818,19 @@ class EpubReaderActivity : FragmentActivity() {
                 "$pct%  •  Capítulo ${chapter + 1} de $total"
             }
         }
+    }
+
+    private fun enterImmersiveMode() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersiveMode()
     }
 
     private fun applyKeepScreenOn() {
