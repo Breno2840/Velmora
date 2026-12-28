@@ -189,8 +189,14 @@ class EpubReaderActivity : Activity() {
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             settings.domStorageEnabled = false
-            settings.builtInZoomControls = true
+            // EPUB pages must use the device viewport at 1:1 scale.
+            // A wide viewport/overview or pinch zoom can shrink the page into
+            // a desktop-style layout and expose several columns at once.
+            settings.setSupportZoom(false)
+            settings.builtInZoomControls = false
             settings.displayZoomControls = false
+            settings.useWideViewPort = false
+            settings.loadWithOverviewMode = false
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     applyReadingStyle()
