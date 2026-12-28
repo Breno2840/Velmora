@@ -418,7 +418,8 @@ class EpubReaderActivity : FragmentActivity() {
             },
             backgroundColor = ReadiumColor(Color.parseColor(colors.first)),
             textColor = ReadiumColor(Color.parseColor(colors.second)),
-            publisherStyles = false
+            publisherStyles = false,
+            scroll = false
         )
     }
 
@@ -534,7 +535,23 @@ class EpubReaderActivity : FragmentActivity() {
         if (existing.isFile && existing.length() > 0L) return existing
         require(contentDirectory.isDirectory) { "A pasta deste EPUB não foi encontrada." }
         ZipOutputStream(FileOutputStream(existing)).use { zip ->
-            contentDirectory.walkTopDown().filter { it.isFile }.forEach { file ->
+            val files = contentDirectory.walkTopDown().filter { it.isFile }.toList()
+            val mimetype = files.firstOrNull {
+                it.relativeTo(contentDirectory).invariantSeparatorsPath == "mimetype"
+            }
+            if (mimetype != null) {
+                val bytes = mimetype.readBytes()
+                val crc = java.util.zip.CRC32().apply { update(bytes) }
+                zip.putNextEntry(ZipEntry("mimetype").apply {
+                    method = ZipEntry.STORED
+                    size = bytes.size.toLong()
+                    compressedSize = size
+                    this.crc = crc.value
+                })
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            files.filter { it != mimetype }.forEach { file ->
                 val name = file.relativeTo(contentDirectory).invariantSeparatorsPath
                 zip.putNextEntry(ZipEntry(name))
                 file.inputStream().use { input -> input.copyTo(zip) }
