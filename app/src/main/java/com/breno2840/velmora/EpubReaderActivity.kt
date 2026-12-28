@@ -1,6 +1,5 @@
 package com.breno2840.velmora
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -10,8 +9,6 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -22,12 +19,50 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.ViewCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.commitNow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReaderSettings
 import com.breno2840.velmora.data.ReadingTracker
 import com.breno2840.velmora.epub.EpubPublication
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
+import org.json.JSONObject
+import org.readium.r2.navigator.epub.EpubNavigatorFactory
+import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.epub.css.RsProperties
+import org.readium.r2.navigator.input.DirectionalNavigationAdapter
+import org.readium.r2.navigator.input.InputListener
+import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.Color as ReadiumColor
+import org.readium.r2.navigator.preferences.Theme as ReadiumTheme
+import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Link
+import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.util.Try
+import org.readium.r2.shared.util.getOrElse
+import org.readium.r2.shared.util.toUrl
+import org.readium.r2.shared.util.http.HttpClient
+import org.readium.r2.shared.util.http.HttpError
+import org.readium.r2.shared.util.http.HttpRequest
+import org.readium.r2.shared.util.http.HttpStreamResponse
+import org.readium.r2.shared.util.asset.AssetRetriever
+import org.readium.r2.streamer.PublicationOpener
+import org.readium.r2.streamer.parser.DefaultPublicationParser
+import java.io.File
+import java.io.IOException
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 
 /**
@@ -96,10 +131,13 @@ private class EpubSwipeContainer(
     }
 }
 
-class EpubReaderActivity : Activity() {
-    private lateinit var web: WebView
+class EpubReaderActivity : FragmentActivity() {
     private lateinit var pageContainer: FrameLayout
     private lateinit var publication: EpubPublication
+    private lateinit var contentDirectory: File
+    private var navigatorPublication: Publication? = null
+    private var navigator: EpubNavigatorFragment? = null
+    private var currentLocator: Locator? = null
     private lateinit var bookId: String
     private lateinit var counter: TextView
     private lateinit var topBar: LinearLayout
@@ -130,12 +168,14 @@ class EpubReaderActivity : Activity() {
     private val globalPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Readium's Fragment is rebuilt from the saved Locator instead of restoring a stale Fragment instance.
+        super.onCreate(null)
         bookId = intent.getStringExtra(EXTRA_ID) ?: run { finish(); return }
         val item = MangaLibraryStore.find(this, bookId) ?: run { finish(); return }
         if (item.contentType != "epub" || item.contentPath.isBlank()) { finish(); return }
+        contentDirectory = File(item.contentPath)
         try {
-            publication = EpubPublication.open(java.io.File(item.contentPath))
+            publication = EpubPublication.open(contentDirectory)
         } catch (error: Exception) {
             Toast.makeText(this, error.message ?: "Não foi possível abrir este EPUB.", Toast.LENGTH_LONG).show()
             finish()
@@ -184,54 +224,9 @@ class EpubReaderActivity : Activity() {
         topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
         rootLayout.addView(topBar)
 
-        web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.allowFileAccess = true
-            settings.allowContentAccess = false
-            settings.domStorageEnabled = false
-            // EPUB pages must use the device viewport at 1:1 scale.
-            // A wide viewport/overview or pinch zoom can shrink the page into
-            // a desktop-style layout and expose several columns at once.
-            settings.setSupportZoom(false)
-            settings.builtInZoomControls = false
-            settings.displayZoomControls = false
-            settings.useWideViewPort = false
-            settings.loadWithOverviewMode = false
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String) {
-                    applyReadingStyle()
-                    scheduleChromeHide()
-                }
-            }
-        }
-        pageContainer = EpubSwipeContainer(this) { delta ->
-            move(delta)
-            seekBar.progress = chapter
-        }
-        pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
-        web.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    touchDownX = event.x
-                    touchDownY = event.y
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    val dx = kotlin.math.abs(event.x - touchDownX)
-                    val dy = kotlin.math.abs(event.y - touchDownY)
-                    val tapSlop = dp(18)
-                    val inCenter = event.x in (web.width * 0.30f)..(web.width * 0.70f) &&
-                        event.y in (web.height * 0.25f)..(web.height * 0.75f)
-                    if (dx < tapSlop && dy < tapSlop && inCenter) {
-                        toggleReaderChrome()
-                    }
-                }
-            }
-            false
-        }
-        web.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
-            if ((right - left) != (oldRight - oldLeft) || (bottom - top) != (oldBottom - oldTop)) {
-                if (pageLayoutReady) web.post { applyReadingStyle() }
-            }
+        pageContainer = FrameLayout(this).apply {
+            id = View.generateViewId()
+            setBackgroundColor(Color.parseColor("#FAF5E8"))
         }
         rootLayout.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -324,7 +319,7 @@ class EpubReaderActivity : Activity() {
         }
         ViewCompat.requestApplyInsets(rootLayout)
         applyReadingStyle()
-        loadChapter()
+        openReadium(item)
     }
 
     private fun setReaderChromeVisible(visible: Boolean) {
@@ -338,7 +333,6 @@ class EpubReaderActivity : Activity() {
             chromeHandler.removeCallbacks(hideChromeRunnable)
             chromeHandler.postDelayed(hideChromeRunnable, CHROME_HIDE_DELAY_MS)
         }
-        if (::web.isInitialized) web.post { applyReadingStyle() }
     }
 
     private fun toggleReaderChrome() {
@@ -358,20 +352,14 @@ class EpubReaderActivity : Activity() {
     private fun loadChapter() {
         if (!::publication.isInitialized || publication.chapters.isEmpty()) return
         chapter = chapter.coerceIn(0, publication.chapters.lastIndex)
-        subPage = prefs.getInt("page_$chapter", 0).coerceAtLeast(0)
-        subPageCount = 1
-        pageLayoutReady = false
-        val file = publication.chapters[chapter].file
-        web.loadUrl(android.net.Uri.fromFile(file).toString())
+        val link = readiumLinkForChapter(chapter)
+        if (link != null) navigator?.go(link, animated = false)
         MangaLibraryStore.updateProgress(this, bookId, chapter)
-        if (::bookmarkBtn.isInitialized) {
-            bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
-        }
+        if (::bookmarkBtn.isInitialized) bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
         updateCounter()
     }
 
     private fun applyReadingStyle() {
-        if (!::web.isInitialized) return
         val colors = when (theme) {
             1 -> Triple("#141414", "#EAE6DE", "#F2C94C")
             2 -> Triple("#F3E8D0", "#3B3123", "#A47B28")
@@ -406,93 +394,179 @@ class EpubReaderActivity : Activity() {
                 isAppearanceLightNavigationBars = !isDark
             }
         }
-
-        val imgFilter = if (isDark) "filter:brightness(0.9);" else ""
-        // WebView CSS values are CSS pixels. dp() returns physical Android pixels,
-        // which previously inflated the EPUB gutters and squeezed the text column.
-        val horizontalGutterCssPx = 18
-        val verticalGutterCssPx = 16
-        val css = "(function(){" +
-            "var s=document.getElementById('velmora-reader-style');" +
-            "if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}" +
-            "var h=window.innerHeight||1;" +
-            "s.textContent='html{box-sizing:border-box!important;width:100vw!important;height:100vh!important;" +
-            "margin:0!important;padding:${verticalGutterCssPx}px ${horizontalGutterCssPx}px!important;" +
-            "background:${colors.first}!important;color:${colors.second}!important;" +
-            "column-width:calc(100vw - ${horizontalGutterCssPx * 2}px)!important;" +
-            "column-gap:${horizontalGutterCssPx * 2}px!important;column-fill:auto!important;" +
-            "overflow-x:auto!important;overflow-y:hidden!important;}" +
-            "html,body{font-size:${fontSize}px!important;line-height:${lineHeight}!important;}" +
-            "body{box-sizing:border-box!important;width:100%!important;height:calc(100vh - ${verticalGutterCssPx * 2}px)!important;" +
-            "min-width:0!important;max-width:none!important;margin:0!important;padding:0!important;" +
-            "overflow:visible!important;font-family:serif!important;background:transparent!important;color:inherit!important;}" +
-            "p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}" +
-            "img,svg,figure{max-width:100%!important;max-height:'+(h-${verticalGutterCssPx * 2})+'px!important;" +
-            "height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;${imgFilter}}" +
-            "a{color:${colors.third}!important;}" +
-            "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
-            "return true;" +
-            "})();"
-        web.evaluateJavascript(css) {
-            web.postDelayed({ measurePagination() }, 120)
-        }
-        web.setBackgroundColor(bgColor)
+        if (::pageContainer.isInitialized) pageContainer.setBackgroundColor(bgColor)
+        navigator?.submitPreferences(readiumPreferences())
     }
 
-    private fun measurePagination(attempt: Int = 0) {
-        if (!::web.isInitialized) return
-        val script = "(function(){" +
-            "var imgs=[].slice.call(document.images||[]);" +
-            "var ready=(!document.fonts||document.fonts.status==='loaded')&&imgs.every(function(i){return i.complete;});" +
-            "if(!ready && " + attempt + "<24)return -1;" +
-            "var w=window.innerWidth||1;" +
-            "return Math.max(1,Math.ceil((document.documentElement.scrollWidth||w)/w));" +
-            "})();"
-        web.evaluateJavascript(script) { result ->
-            val pages = result?.trim()?.toIntOrNull()
-            if ((pages == null || pages < 1) && attempt < 24) {
-                web.postDelayed({ measurePagination(attempt + 1) }, 125)
-                return@evaluateJavascript
-            }
-            if (pages != null && pages > 0) {
-                subPageCount = pages
-                if (subPage >= subPageCount) subPage = subPageCount - 1
+    private fun readiumPreferences(): EpubPreferences {
+        val colors = when (theme) {
+            1 -> Triple("#141414", "#EAE6DE", "#F2C94C")
+            2 -> Triple("#F3E8D0", "#3B3123", "#A47B28")
+            else -> Triple("#FAF5E8", "#1D1A15", "#B0892A")
+        }
+        return EpubPreferences(
+            fontSize = (fontSize / 18.0).coerceIn(0.67, 1.78),
+            lineHeight = lineHeight.toDouble(),
+            pageMargins = 0.9,
+            columnCount = org.readium.r2.navigator.preferences.ColumnCount.ONE,
+            theme = when (theme) {
+                1 -> ReadiumTheme.DARK
+                2 -> ReadiumTheme.SEPIA
+                else -> ReadiumTheme.LIGHT
+            },
+            backgroundColor = ReadiumColor(Color.parseColor(colors.first)),
+            textColor = ReadiumColor(Color.parseColor(colors.second)),
+            publisherStyles = false
+        )
+    }
+
+    private fun openReadium(item: com.breno2840.velmora.data.MangaItem) {
+        lifecycleScope.launch {
+            try {
+                val archive = withContext(Dispatchers.IO) { ensureEpubArchive(item) }
+                val readium = withContext(Dispatchers.IO) { parseReadiumPublication(archive) }
+                navigatorPublication = readium
+                val storedLocator = prefs.getString("readium_locator", null)
+                    ?.let { raw -> runCatching { Locator.fromJSON(JSONObject(raw)) }.getOrNull() }
+                val factory = EpubNavigatorFactory(readium)
+                supportFragmentManager.fragmentFactory = factory.createFragmentFactory(
+                    initialLocator = storedLocator,
+                    initialPreferences = readiumPreferences(),
+                    listener = object : EpubNavigatorFragment.Listener {
+                        override fun onExternalLinkActivated(url: org.readium.r2.shared.util.AbsoluteUrl) {
+                            val value = url.toString()
+                            if (value.startsWith("https://") || value.startsWith("http://")) {
+                                runCatching {
+                                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(value)))
+                                }
+                            }
+                        }
+                    },
+                    configuration = EpubNavigatorFragment.Configuration(
+                        readiumCssRsProperties = RsProperties(
+                            overrides = mapOf("--RS__maxLineLength" to "none")
+                        )
+                    )
+                )
+                supportFragmentManager.commitNow {
+                    add(pageContainer.id, EpubNavigatorFragment::class.java, Bundle(), NAVIGATOR_TAG)
+                }
+                navigator = supportFragmentManager.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment
+                    ?: error("O navegador EPUB não foi criado.")
                 pageLayoutReady = true
-                web.evaluateJavascript("window.scrollTo(" + subPage + " * (window.innerWidth||1),0);", null)
-                saveCurrentPage()
-                updateCounter()
+                navigator?.let { nav ->
+                    @OptIn(ExperimentalReadiumApi::class)
+                    nav.addInputListener(DirectionalNavigationAdapter(nav, animatedTransition = true))
+                    @OptIn(ExperimentalReadiumApi::class)
+                    nav.addInputListener(object : InputListener {
+                        override fun onTap(event: TapEvent): Boolean {
+                            toggleReaderChrome()
+                            return true
+                        }
+                    })
+                    lifecycleScope.launch {
+                        repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            nav.currentLocator.collect { locator ->
+                                currentLocator = locator
+                                prefs.edit().putString("readium_locator", locator.toJSON().toString()).apply()
+                                chapterIndexFor(locator)?.let { index ->
+                                    if (chapter != index) {
+                                        chapter = index
+                                        if (::seekBar.isInitialized) seekBar.progress = chapter
+                                        if (::bookmarkBtn.isInitialized) {
+                                            bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
+                                        }
+                                        MangaLibraryStore.updateProgress(this@EpubReaderActivity, bookId, chapter)
+                                    }
+                                }
+                                updateCounter()
+                            }
+                        }
+                    }
+                    if (storedLocator == null) {
+                        readiumLinkForChapter(chapter)?.let { nav.go(it, animated = false) }
+                    }
+                }
+                applyReadingStyle()
+                scheduleChromeHide()
+            } catch (error: Exception) {
+                Toast.makeText(
+                    this@EpubReaderActivity,
+                    error.message ?: "Não foi possível abrir este EPUB com o novo leitor.",
+                    Toast.LENGTH_LONG
+                ).show()
+                finish()
             }
         }
     }
 
-    /**
-     * EPUB uses WebView's horizontal CSS columns as its page source for this
-     * first stable pagination pass. A single intercepted horizontal gesture
-     * advances exactly one column; no snapshot animation competes with WebView.
-     */
-    private fun move(delta: Int) {
-        if (!pageLayoutReady || !::publication.isInitialized) return
-        val targetSub = subPage + delta
-        if (targetSub in 0 until subPageCount) {
-            subPage = targetSub
-            web.evaluateJavascript("window.scrollTo(" + subPage + " * (window.innerWidth||1),0);", null)
-            saveCurrentPage()
-            ReadingTracker.recordPageTurn(this, bookId)
-            updateCounter()
-            return
+    private suspend fun parseReadiumPublication(archive: File): Publication {
+        val localOnly = object : HttpClient {
+            override suspend fun stream(request: HttpRequest): Try<HttpStreamResponse, HttpError> =
+                Try.failure(HttpError.IO(IOException("Recursos externos do EPUB estão desativados.")))
         }
+        val retriever = AssetRetriever(contentResolver, localOnly)
+        val asset = retriever.retrieve(archive.toUrl(isDirectory = false))
+            .getOrElse { throw IOException("Não foi possível ler o arquivo EPUB.") }
+        val opener = PublicationOpener(
+            DefaultPublicationParser(
+                this,
+                httpClient = localOnly,
+                assetRetriever = retriever,
+                pdfFactory = null
+            )
+        )
+        return opener.open(asset, allowUserInteraction = false)
+            .getOrElse { throw IOException("O Readium não conseguiu interpretar este EPUB.") }
+    }
 
-        val nextChapter = chapter + delta
-        if (nextChapter !in publication.chapters.indices) return
-        saveCurrentPage()
-        chapter = nextChapter
-        ReadingTracker.recordPageTurn(this, bookId)
-        loadChapter()
+    private fun ensureEpubArchive(item: com.breno2840.velmora.data.MangaItem): File {
+        val saved = item.sourcePath.takeIf { it.isNotBlank() }?.let(::File)
+        if (saved?.isFile == true) return saved
+        val existing = File(contentDirectory.parentFile, "source.epub")
+        if (existing.isFile && existing.length() > 0L) return existing
+        require(contentDirectory.isDirectory) { "A pasta deste EPUB não foi encontrada." }
+        ZipOutputStream(FileOutputStream(existing)).use { zip ->
+            contentDirectory.walkTopDown().filter { it.isFile }.forEach { file ->
+                val name = file.relativeTo(contentDirectory).invariantSeparatorsPath
+                zip.putNextEntry(ZipEntry(name))
+                file.inputStream().use { input -> input.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        return existing
+    }
+
+    private fun readiumLinkForChapter(index: Int): Link? {
+        val readium = navigatorPublication ?: return null
+        val chapterFile = publication.chapters.getOrNull(index)?.file ?: return null
+        val relative = chapterFile.relativeTo(contentDirectory).invariantSeparatorsPath
+        return readium.readingOrder.firstOrNull { link ->
+            val href = android.net.Uri.decode(link.href.toString().substringBefore('#')).trimStart('/')
+            href == relative || href.endsWith("/$relative")
+        }
+    }
+
+    private fun chapterIndexFor(locator: Locator): Int? {
+        val href = android.net.Uri.decode(locator.href.toString().substringBefore('#')).trimStart('/')
+        return publication.chapters.indexOfFirst { chapterFile ->
+            val relative = chapterFile.relativeTo(contentDirectory).invariantSeparatorsPath
+            href == relative || href.endsWith("/$relative")
+        }.takeIf { it >= 0 }
+    }
+
+    private fun move(delta: Int) {
+        val nav = navigator ?: return
+        val moved = if (delta > 0) nav.goForward(animated = true) else nav.goBackward(animated = true)
+        if (moved) ReadingTracker.recordPageTurn(this, bookId)
     }
 
     private fun saveCurrentPage() {
         if (!::bookId.isInitialized) return
-        prefs.edit().putInt("page_$chapter", subPage.coerceAtLeast(0)).apply()
+        currentLocator?.let { locator ->
+            prefs.edit().putString("readium_locator", locator.toJSON().toString()).apply()
+            chapterIndexFor(locator)?.let { index -> MangaLibraryStore.updateProgress(this, bookId, index) }
+        } ?: prefs.edit().putInt("page_$chapter", 0).apply()
     }
 
     private fun showMoreMenu(anchor: View) {
@@ -767,12 +841,12 @@ class EpubReaderActivity : Activity() {
         chromeHandler.removeCallbacksAndMessages(null)
         if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
         if (::bookId.isInitialized && ::publication.isInitialized) saveCurrentPage()
-        if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
 
     companion object {
         const val EXTRA_ID = "epub_id"
         private const val CHROME_HIDE_DELAY_MS = 3_500L
+        private const val NAVIGATOR_TAG = "VelmoraReadiumEpubNavigator"
     }
 }
