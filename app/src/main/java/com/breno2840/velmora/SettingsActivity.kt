@@ -20,8 +20,6 @@ import com.breno2840.velmora.data.ReaderSettings
 import com.breno2840.velmora.ui.VelmoraUi
 
 class SettingsActivity : Activity() {
-    private lateinit var options: LinearLayout
-    private var selectedStyle = "covers"
     private var fontSizeDetail: TextView? = null
     private val readingPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
@@ -30,8 +28,6 @@ class SettingsActivity : Activity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = VelmoraUi.Background
         window.navigationBarColor = VelmoraUi.Background
-        selectedStyle = getSharedPreferences("velmora_ui", MODE_PRIVATE)
-            .getString("library_style", "covers") ?: "covers"
         setContentView(buildScreen())
     }
 
@@ -61,22 +57,35 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(17), dp(22), dp(34))
         }
-        body.addView(VelmoraUi.text(this, "Personalize sua estante", 27, VelmoraUi.Text, true))
+        body.addView(VelmoraUi.text(this, "Seu espaço de leitura", 27, VelmoraUi.Text, true))
         body.addView(VelmoraUi.text(
             this,
-            "Escolha como seus livros aparecem e como o Velmora se comporta.",
+            "Ajuste a experiência do Velmora ao seu jeito.",
             13,
             VelmoraUi.Muted
         ).apply { setPadding(0, dp(7), 0, dp(25)) })
 
-        body.addView(VelmoraUi.section(this, "APARÊNCIA DA BIBLIOTECA"))
-        options = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Surface, 20)
+        body.addView(VelmoraUi.section(this, "APARÊNCIA"))
+        val themeCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Surface, 19, true)
         }
-        body.addView(options, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        renderStyleOptions()
+        themeCard.addView(VelmoraUi.text(this, "◐", 25, VelmoraUi.Primary, true).apply {
+            gravity = Gravity.CENTER
+            background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Raised, 13)
+        }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val themeInfo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), 0, 0, 0)
+        }
+        themeInfo.addView(VelmoraUi.text(this, "Temas", 15, VelmoraUi.Text, true))
+        themeInfo.addView(VelmoraUi.text(this,
+            "Personalização visual em breve.", 11, VelmoraUi.Muted
+        ).apply { setPadding(0, dp(5), 0, 0) })
+        themeCard.addView(themeInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        body.addView(themeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         body.addView(VelmoraUi.section(this, "ANIMAÇÃO").apply {
             setPadding(0, dp(28), 0, dp(10))
@@ -162,53 +171,6 @@ class SettingsActivity : Activity() {
         }
         ViewCompat.requestApplyInsets(root)
         return root
-    }
-
-    private fun renderStyleOptions() {
-        options.removeAllViews()
-        styleOption("Capas na estante", "Organize as capas em prateleiras na sua biblioteca.", "covers", "▤")
-        options.addView(VelmoraUi.divider(this), LinearLayout.LayoutParams(-1, dp(1)).apply {
-            topMargin = dp(7)
-            bottomMargin = dp(7)
-        })
-        styleOption("Lombadas na estante", "Livros lado a lado, como em uma estante física.", "spines", "▥")
-    }
-
-    private fun styleOption(title: String, detail: String, value: String, symbol: String) {
-        val chosen = selectedStyle == value
-        val item = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = VelmoraUi.card(
-                this@SettingsActivity,
-                if (chosen) VelmoraUi.Raised else VelmoraUi.Surface,
-                14
-            )
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                selectedStyle = value
-                getSharedPreferences("velmora_ui", MODE_PRIVATE).edit()
-                    .putString("library_style", value).apply()
-                renderStyleOptions()
-            }
-        }
-        item.addView(VelmoraUi.text(this, symbol, 26, if (chosen) VelmoraUi.Primary else VelmoraUi.Muted, true).apply {
-            gravity = Gravity.CENTER
-            background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Raised, 12)
-        }, LinearLayout.LayoutParams(dp(54), dp(58)))
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), 0, dp(7), 0)
-        }
-        info.addView(VelmoraUi.text(this, title, 14, VelmoraUi.Text, true))
-        info.addView(VelmoraUi.text(this, detail, 11, VelmoraUi.Muted).apply {
-            setPadding(0, dp(5), 0, 0)
-        })
-        item.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-        item.addView(VelmoraUi.text(this, if (chosen) "✓" else "○", 19, if (chosen) VelmoraUi.Primary else VelmoraUi.Muted, true))
-        options.addView(item, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun row(title: String, detail: String) = LinearLayout(this).apply {
