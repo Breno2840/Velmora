@@ -3,18 +3,14 @@ package com.breno2840.velmora
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -30,6 +26,73 @@ import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReaderSettings
 import com.breno2840.velmora.data.ReadingTracker
 import com.breno2840.velmora.epub.EpubPublication
+
+
+/**
+ * Intercepts only deliberate horizontal swipes. Vertical scrolling, taps and
+ * text selection remain owned by the WebView.
+ */
+private class EpubSwipeContainer(
+    context: android.content.Context,
+    private val onSwipe: (Int) -> Unit
+) : FrameLayout(context) {
+    private val touchSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var swipeDirection = 0
+
+    override fun onInterceptTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                swipeDirection = 0
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (kotlin.math.abs(dx) > touchSlop * 2 &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.35f
+                ) {
+                    swipeDirection = if (dx < 0) 1 else -1
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    return true
+                }
+            }
+            android.view.MotionEvent.ACTION_CANCEL,
+            android.view.MotionEvent.ACTION_UP -> swipeDirection = 0
+        }
+        return false
+    }
+
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_UP -> {
+                val dx = event.x - downX
+                val dy = event.y - downY
+                val threshold = (48 * resources.displayMetrics.density)
+                if (kotlin.math.abs(dx) >= threshold &&
+                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f
+                ) {
+                    onSwipe(if (dx < 0) 1 else -1)
+                }
+                swipeDirection = 0
+                performClick()
+                return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                swipeDirection = 0
+                return true
+            }
+        }
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
 
 class EpubReaderActivity : Activity() {
     private lateinit var web: WebView
@@ -54,10 +117,8 @@ class EpubReaderActivity : Activity() {
     private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
     private var lineHeight = 1.72f
-    private var pageAnimation = true
-    private var pageTurnInProgress = false
+    private var pageLayoutReady = false
     private var keepScreenOn = false
-    private var pendingScrollPosition = 0f
     private val prefs by lazy { getSharedPreferences("velmora_epub_$bookId", MODE_PRIVATE) }
     private val globalPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
@@ -84,10 +145,6 @@ class EpubReaderActivity : Activity() {
             "line_height",
             globalPrefs.getFloat(ReaderSettings.EPUB_LINE_HEIGHT, 1.72f)
         ).coerceIn(1.3f, 2.2f)
-        pageAnimation = prefs.getBoolean(
-            "page_animation",
-            globalPrefs.getBoolean(ReaderSettings.PAGE_ANIMATION, true)
-        )
         keepScreenOn = prefs.getBoolean(
             "keep_screen_on",
             globalPrefs.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
@@ -130,36 +187,14 @@ class EpubReaderActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     applyReadingStyle()
-                    updateCounter()
-                    restoreScrollPosition()
+                    applyReadingStyle()
                 }
-            }
-            setOnScrollChangeListener { view, _, scrollY, _, _ ->
-                saveScrollPosition(view as WebView, scrollY)
-            }
-            var downX = 0f
-            var downY = 0f
-            setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
-                        downX = event.x
-                        downY = event.y
-                    }
-                    android.view.MotionEvent.ACTION_UP -> {
-                        val dx = event.x - downX
-                        val dy = event.y - downY
-                        val minSwipe = dp(64)
-                        if (kotlin.math.abs(dx) > minSwipe && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.6f) {
-                            if (dx < 0) move(1) else move(-1)
-                            seekBar.progress = chapter
-                            return@setOnTouchListener true
-                        }
-                    }
-                }
-                false
             }
         }
-        pageContainer = FrameLayout(this)
+        pageContainer = EpubSwipeContainer(this) { delta ->
+            move(delta)
+            seekBar.progress = chapter
+        }
         pageContainer.addView(web, FrameLayout.LayoutParams(-1, -1))
         rootLayout.addView(pageContainer, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -257,9 +292,9 @@ class EpubReaderActivity : Activity() {
     private fun loadChapter() {
         if (!::publication.isInitialized || publication.chapters.isEmpty()) return
         chapter = chapter.coerceIn(0, publication.chapters.lastIndex)
-        subPage = 0
+        subPage = prefs.getInt("page_$chapter", 0).coerceAtLeast(0)
         subPageCount = 1
-        pendingScrollPosition = prefs.getFloat("scroll_$chapter", 0f)
+        pageLayoutReady = false
         val file = publication.chapters[chapter].file
         web.loadUrl(android.net.Uri.fromFile(file).toString())
         MangaLibraryStore.updateProgress(this, bookId, chapter)
@@ -321,8 +356,7 @@ class EpubReaderActivity : Activity() {
             "a{color:${colors.third}!important;}" +
             "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
             "var w2=window.innerWidth||1;" +
-            "var total=Math.max(1,Math.ceil(document.body.scrollWidth/w2));" +
-            "window.scrollTo(${subPage}*w2,0);" +
+            "var total=Math.max(1,Math.ceil(Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)/w2));" +
             "return total;" +
             "})();"
         web.evaluateJavascript(css) { result ->
@@ -330,94 +364,43 @@ class EpubReaderActivity : Activity() {
             if (parsed != null && parsed >= 1) {
                 subPageCount = parsed
                 if (subPage >= subPageCount) subPage = subPageCount - 1
+                pageLayoutReady = true
+                web.scrollTo(subPage * web.width, 0)
+                saveCurrentPage()
                 updateCounter()
             }
         }
         web.setBackgroundColor(bgColor)
     }
 
+    /**
+     * EPUB uses WebView's horizontal CSS columns as its page source for this
+     * first stable pagination pass. A single intercepted horizontal gesture
+     * advances exactly one column; no snapshot animation competes with WebView.
+     */
     private fun move(delta: Int) {
-        if (pageTurnInProgress || !::publication.isInitialized) return
+        if (!pageLayoutReady || !::publication.isInitialized) return
         val targetSub = subPage + delta
-        val stayInChapter = targetSub in 0 until subPageCount
-        val nextChapter = if (stayInChapter) chapter else chapter + delta
-        if (!stayInChapter && nextChapter !in publication.chapters.indices) return
-
-        val performSwitch = {
-            if (stayInChapter) {
-                subPage = targetSub
-                web.evaluateJavascript("window.scrollTo($subPage * (window.innerWidth || 1), 0);", null)
-                updateCounter()
-            } else {
-                chapter = nextChapter
-                ReadingTracker.recordPageTurn(this, bookId)
-                loadChapter()
-            }
-        }
-
-        if (!pageAnimation || !::web.isInitialized || web.width <= 0 || web.height <= 0) {
-            performSwitch()
+        if (targetSub in 0 until subPageCount) {
+            subPage = targetSub
+            web.scrollTo(subPage * web.width, 0)
+            saveCurrentPage()
+            ReadingTracker.recordPageTurn(this, bookId)
+            updateCounter()
             return
         }
-        val snapshot = capturePage() ?: run {
-            performSwitch()
-            return
-        }
-        pageTurnInProgress = true
-        val direction = if (delta > 0) 1 else -1
-        performSwitch()
-        val page = ImageView(this).apply {
-            setImageBitmap(snapshot)
-            scaleType = ImageView.ScaleType.FIT_XY
-            elevation = dp(10).toFloat()
-        }
-        val shadow = View(this).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                if (direction > 0) android.graphics.drawable.GradientDrawable.Orientation.RIGHT_LEFT
-                else android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(0x55000000, 0x00000000)
-            )
-            alpha = 0.7f
-        }
-        pageContainer.addView(page, FrameLayout.LayoutParams(-1, -1))
-        pageContainer.addView(shadow, FrameLayout.LayoutParams(dp(36), -1).apply {
-            gravity = if (direction > 0) Gravity.END else Gravity.START
-        })
-        page.post {
-            if (isFinishing || isDestroyed) {
-                pageContainer.removeView(page)
-                pageContainer.removeView(shadow)
-                snapshot.recycle()
-                pageTurnInProgress = false
-                return@post
-            }
-            val width = page.width.toFloat()
-            page.pivotX = if (direction > 0) 0f else width
-            page.pivotY = page.height / 2f
-            page.cameraDistance = 14000f * resources.displayMetrics.density
-            val easing = android.view.animation.DecelerateInterpolator(1.6f)
-            shadow.animate()
-                .translationX(if (direction > 0) -width else width)
-                .alpha(0f)
-                .setDuration(360L)
-                .setInterpolator(easing)
-                .start()
-            page.animate()
-                .translationX(if (direction > 0) -width * 1.04f else width * 1.04f)
-                .rotationY(if (direction > 0) -22f else 22f)
-                .scaleY(0.985f)
-                .alpha(0.92f)
-                .setDuration(360L)
-                .setInterpolator(easing)
-                .withEndAction {
-                    pageContainer.removeView(page)
-                    pageContainer.removeView(shadow)
-                    page.setImageBitmap(null)
-                    snapshot.recycle()
-                    pageTurnInProgress = false
-                }
-                .start()
-        }
+
+        val nextChapter = chapter + delta
+        if (nextChapter !in publication.chapters.indices) return
+        saveCurrentPage()
+        chapter = nextChapter
+        ReadingTracker.recordPageTurn(this, bookId)
+        loadChapter()
+    }
+
+    private fun saveCurrentPage() {
+        if (!::bookId.isInitialized) return
+        prefs.edit().putInt("page_$chapter", subPage.coerceAtLeast(0)).apply()
     }
 
     private fun showMoreMenu(anchor: View) {
@@ -441,17 +424,6 @@ class EpubReaderActivity : Activity() {
             true
         }
         menu.show()
-    }
-
-    private fun capturePage(): Bitmap? {
-        if (web.width <= 0 || web.height <= 0) return null
-        return try {
-            val bitmap = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
-            web.draw(Canvas(bitmap))
-            bitmap
-        } catch (_: Exception) {
-            null
-        }
     }
 
     private fun bookmarkedChapters(): MutableSet<Int> {
@@ -603,17 +575,6 @@ class EpubReaderActivity : Activity() {
             background = readerPanel()
         }
         behavior.addView(Switch(this).apply {
-            text = "Animação de virar página"
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            isChecked = pageAnimation
-            setOnCheckedChangeListener { _, checked ->
-                pageAnimation = checked
-                prefs.edit().putBoolean("page_animation", checked).apply()
-            }
-        })
-        behavior.addView(dividerLine())
-        behavior.addView(Switch(this).apply {
             text = "Manter tela ligada"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -638,21 +599,6 @@ class EpubReaderActivity : Activity() {
             minOf(resources.displayMetrics.widthPixels - dp(36), dp(460)),
             WindowManager.LayoutParams.WRAP_CONTENT
         )
-    }
-
-    private fun restoreScrollPosition() {
-        web.postDelayed({
-            val maximum = (web.contentHeight - web.height).coerceAtLeast(0)
-            if (maximum > 0 && pendingScrollPosition > 0f) {
-                web.scrollTo(0, (maximum * pendingScrollPosition).toInt())
-            }
-        }, 120L)
-    }
-
-    private fun saveScrollPosition(view: WebView, scrollY: Int) {
-        val maximum = (view.contentHeight - view.height).coerceAtLeast(0)
-        if (maximum <= 0) return
-        prefs.edit().putFloat("scroll_$chapter", (scrollY.toFloat() / maximum).coerceIn(0f, 1f)).apply()
     }
 
     private fun updateCounter() {
@@ -718,12 +664,16 @@ class EpubReaderActivity : Activity() {
     }
 
     override fun onPause() {
-        if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
+        if (::bookId.isInitialized && ::publication.isInitialized) {
+            saveCurrentPage()
+            ReadingTracker.stop(this)
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
         if (::bookId.isInitialized && ::publication.isInitialized) ReadingTracker.stop(this)
+        if (::bookId.isInitialized && ::publication.isInitialized) saveCurrentPage()
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
