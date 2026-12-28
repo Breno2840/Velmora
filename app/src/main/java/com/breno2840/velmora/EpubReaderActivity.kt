@@ -422,6 +422,7 @@ class EpubReaderActivity : FragmentActivity() {
         )
     }
 
+    @OptIn(ExperimentalReadiumApi::class)
     private fun openReadium(item: com.breno2840.velmora.data.MangaItem) {
         lifecycleScope.launch {
             try {
@@ -447,7 +448,8 @@ class EpubReaderActivity : FragmentActivity() {
                     configuration = EpubNavigatorFragment.Configuration(
                         readiumCssRsProperties = RsProperties(
                             overrides = mapOf("--RS__maxLineLength" to "none")
-                        )
+                        ),
+                        shouldApplyInsetsPadding = false
                     )
                 )
                 supportFragmentManager.commitNow {
