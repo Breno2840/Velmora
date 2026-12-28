@@ -251,10 +251,11 @@ class EpubReaderActivity : FragmentActivity() {
             id = View.generateViewId()
             setBackgroundColor(Color.parseColor("#FAF5E8"))
         }
-        rootLayout.addView(pageContainer, FrameLayout.LayoutParams(
+        val pageParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
-        ))
+        )
+        rootLayout.addView(pageContainer, pageParams)
         topBar.bringToFront()
 
         // Subtle divider above bottom controls
@@ -348,7 +349,24 @@ class EpubReaderActivity : FragmentActivity() {
         ).apply {
             bottomMargin = dp(18)
         })
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            pageParams.setMargins(safe.left, safe.top, safe.right, safe.bottom)
+            pageContainer.layoutParams = pageParams
+            (topBar.layoutParams as FrameLayout.LayoutParams).apply {
+                topMargin = maxOf(dp(16), safe.top + dp(10))
+                leftMargin = safe.left + dp(12)
+                rightMargin = safe.right + dp(12)
+            }.also { topBar.layoutParams = it }
+            (bottomPanel.layoutParams as FrameLayout.LayoutParams).apply {
+                bottomMargin = maxOf(dp(18), safe.bottom + dp(18))
+                leftMargin = safe.left + dp(12)
+                rightMargin = safe.right + dp(12)
+            }.also { bottomPanel.layoutParams = it }
+            insets
+        }
         setContentView(rootLayout)
+        ViewCompat.requestApplyInsets(rootLayout)
         scheduleChromeHide()
         // Keep the EPUB viewport edge-to-edge. Overlay controls never affect its size.
         enterImmersiveMode()
@@ -410,10 +428,13 @@ class EpubReaderActivity : FragmentActivity() {
 
         if (::rootLayout.isInitialized) {
             rootLayout.setBackgroundColor(bgColor)
-            topBar.background = readerPanel().apply {\n                setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())\n                setStroke(dp(1), if (isDark) 0x55FFFFFF.toInt() else 0x55877B68)\n            }
-            bottomPanel.setBackgroundColor(bgColor)
+            topBar.background = readerPanel().apply {
+                setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())
+                setStroke(dp(1), if (isDark) 0x55FFFFFF.toInt() else 0x55877B68)
+            }
             bottomDivider.setBackgroundColor(dividerColor)
-            titleView.setTextColor(fgColor)\n            if (::chapterLabel.isInitialized) chapterLabel.setTextColor(mutedColor)
+            titleView.setTextColor(fgColor)
+            if (::chapterLabel.isInitialized) chapterLabel.setTextColor(mutedColor)
             backBtn.setTextColor(fgColor)
             bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
             counter.setTextColor(mutedColor)
@@ -832,7 +853,10 @@ class EpubReaderActivity : FragmentActivity() {
         if (::counter.isInitialized && ::publication.isInitialized && publication.chapters.isNotEmpty()) {
             val total = publication.chapters.size
             val pct = (((chapter + 1) * 100f) / total).toInt().coerceIn(0, 100)
-            if (::chapterLabel.isInitialized) chapterLabel.text = \"Capítulo ${chapter + 1} • ${publication.chapters[chapter].title}\".take(120)\n            counter.text = if (subPageCount > 1) {
+            if (::chapterLabel.isInitialized) {
+                chapterLabel.text = "Capítulo ${chapter + 1} • ${publication.chapters[chapter].title}"
+            }
+            counter.text = if (subPageCount > 1) {
                 "$pct%  •  Cap. ${chapter + 1}/$total  •  Pág. ${subPage + 1}/$subPageCount"
             } else {
                 "$pct%  •  Capítulo ${chapter + 1} de $total"
