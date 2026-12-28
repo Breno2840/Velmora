@@ -54,6 +54,12 @@ class AboutActivity : Activity() {
         body.addView(hero)
         body.addView(section("CRÉDITOS"),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(27);bottomMargin=dp(10)})
         listOf("Desenvolvimento" to "Breno2840","Plataforma" to "Android nativo · Kotlin","Projeto" to "Biblioteca local, leitura e organização offline").forEach{body.addView(row(it.first,it.second))}
+        body.addView(section("LICENÇA DO VELMORA"),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(27);bottomMargin=dp(10)})
+        body.addView(row("Velmora · Todos os direitos reservados","Copyright © 2026 Breno2840\\nLicença proprietária").apply {
+            isClickable=true
+            isFocusable=true
+            setOnClickListener { showOwnLicense() }
+        })
         body.addView(section("BIBLIOTECAS DE TERCEIROS"),LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(27);bottomMargin=dp(10)})
         entries.forEach{entry->body.addView(row(entry.name,"${entry.version} · ${entry.license}\n${entry.detail}").apply{isClickable=true;isFocusable=true;setOnClickListener{showLicense(entry)}})}
         body.addView(text("Toque em um componente para consultar o texto integral da licença.",11,muted,false).apply{setPadding(2,dp(12),2,0)})
@@ -62,6 +68,12 @@ class AboutActivity : Activity() {
         ViewCompat.setOnApplyWindowInsetsListener(root){view,insets->val bars=insets.getInsets(WindowInsetsCompat.Type.systemBars());view.setPadding(0,bars.top,0,bars.bottom);insets}
         ViewCompat.requestApplyInsets(root)
         return root
+    }
+    private fun showOwnLicense(){
+        val value=runCatching{assets.open("licenses/velmora-proprietary.txt").bufferedReader().use{it.readText()}}
+            .getOrElse{"Não foi possível abrir o texto desta licença."}
+        val content=TextView(this).apply{text=value;textSize=11f;setTextColor(mainText);typeface=Typeface.MONOSPACE;setPadding(dp(18),dp(14),dp(18),dp(14));setTextIsSelectable(true)}
+        AlertDialog.Builder(this).setTitle("Velmora · Licença proprietária").setView(ScrollView(this).apply{addView(content)}).setPositiveButton("Fechar",null).show()
     }
     private fun showLicense(entry:LicenseEntry){
         val value=runCatching{assets.open(entry.asset).bufferedReader().use{it.readText()}}.getOrElse{"Não foi possível abrir o texto desta licença."}
