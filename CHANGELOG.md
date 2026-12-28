@@ -1,3 +1,9 @@
+## Em desenvolvimento — Ícones vetoriais da navegação inferior
+
+- Substituídos os símbolos que eram renderizados como emojis por ícones vetoriais monocromáticos de biblioteca, estatísticas e ajustes.
+- Aplicada a cor dinâmica do tema aos ícones, mantendo o destaque da seção selecionada.
+- Mantidos o tamanho compacto e a navegação existente, sem adicionar dependências externas.
+
 ## Em desenvolvimento — Licença proprietária do Velmora
 
 - Definida a licença própria do projeto como proprietária, com todos os direitos reservados a Breno2840.
