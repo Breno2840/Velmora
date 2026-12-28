@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - redesign/velmora-modern-ui
     paths:
       - "app/**"
       - "*.gradle"
@@ -28,17 +29,22 @@ concurrency:
 
 jobs:
   signed-release:
+    # The automatic version-bump commit is created with GITHUB_TOKEN, which
+    # intentionally does not trigger another workflow run.
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          ref: ${{ github.ref_name }}
 
       - name: Automatically bump beta version
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         id: bump
         shell: bash
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
           CODE=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
@@ -60,12 +66,11 @@ jobs:
           git add app/build.gradle.kts
           git commit -m "chore: bump version to ${NEW_VERSION}"
 
-          # Rebase on the latest main and retry if another push wins the race.
           PUSHED=0
           for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            git rebase origin/main
-            if git push origin HEAD:main; then
+            git fetch origin "$TARGET_BRANCH"
+            git rebase "origin/$TARGET_BRANCH"
+            if git push origin "HEAD:$TARGET_BRANCH"; then
               PUSHED=1
               break
             fi
@@ -77,18 +82,20 @@ jobs:
             exit 1
           fi
           echo "tag=v${NEW_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "version_code=${NEW_CODE}" >> "$GITHUB_OUTPUT"
 
       - name: Determine release version
         id: version
         shell: bash
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          BUMP_TAG: ${{ steps.bump.outputs.tag }}
         run: |
-          if [ -n "${{ inputs.release_tag }}" ]; then
-            TAG="${{ inputs.release_tag }}"
+          if [ -n "$INPUT_RELEASE_TAG" ]; then
+            TAG="$INPUT_RELEASE_TAG"
           elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF_NAME}"
-          elif [ -n "${{ steps.bump.outputs.tag }}" ]; then
-            TAG="${{ steps.bump.outputs.tag }}"
+          elif [ -n "$BUMP_TAG" ]; then
+            TAG="$BUMP_TAG"
           else
             VERSION=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n 1)
             test -n "$VERSION"
@@ -130,14 +137,18 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD"
+          test -n "$ANDROID_KEY_ALIAS"
+          test -n "$ANDROID_KEY_PASSWORD"
+          gradle --no-daemon assembleRelease
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: Velmora ${{ steps.version.outputs.tag }}
           tag_name: ${{ steps.version.outputs.tag }}
-          target_commitish: main
+          target_commitish: ${{ github.ref_name }}
           generate_release_notes: true
           prerelease: true
           token: ${{ secrets.GH_RELEASE_TOKEN }}
