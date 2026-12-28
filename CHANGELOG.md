@@ -1,11 +1,11 @@
 ## Em desenvolvimento — Ajustes do leitor EPUB
 
-- Barra inferior agora acompanha a posição real do Readium no EPUB, com indicador de posição/total e porcentagem, em vez de ficar presa ao capítulo.
+- Barra inferior agora acompanha a posição real do Readium no EPUB, com indicador de página/total e porcentagem; o percentual é arredondado e chega a 100% no fim da leitura.
 
 - Aumentado de 3,5 para 8 segundos o tempo de exibição automática das pílulas de controles, dando mais tempo para ajustar a leitura.
 
 - Barras superior e inferior redesenhadas como pílulas flutuantes com cantos amplamente arredondados e fundo translúcido.
-- Título do livro e capítulo reunidos na pílula superior, com marcador de capítulo discreto.
+- Pílula superior simplificada: seta de voltar, nome do livro e marcador de favorito, sem linha de capítulo.
 - Área de leitura e controles respeitam os recortes físicos da tela (notch/câmera), mantendo o modo imersivo.
 
 - Ativado o modo imersivo para ocultar as barras do sistema durante a leitura, restaurando-o quando a janela recupera o foco.
