@@ -346,20 +346,24 @@ class EpubReaderActivity : Activity() {
         val css = "(function(){" +
             "var s=document.getElementById('velmora-reader-style');" +
             "if(!s){s=document.createElement('style');s.id='velmora-reader-style';document.head.appendChild(s);}" +
-            "var w=window.innerWidth;var h=window.innerHeight;" +
-            "s.textContent='html,body{margin:0!important;padding:0!important;background:${colors.first}!important;color:${colors.second}!important;font-size:${fontSize}px!important;line-height:${lineHeight}!important;height:'+h+'px!important;overflow:hidden!important;}" +
-            "body{box-sizing:border-box!important;width:'+w+'px!important;padding:${padV}px ${padH}px!important;font-family:serif!important;" +
-            "column-width:'+(w-${padH * 2})+'px!important;column-gap:${padH * 2}px!important;column-fill:auto!important;}" +
+            "var w=Math.max(1,window.innerWidth||document.documentElement.clientWidth||1);" +
+            "var h=Math.max(1,window.innerHeight||document.documentElement.clientHeight||1);" +
+            "var pageW=Math.max(1,w-\u0024{padH * 2});" +
+            "var pageH=Math.max(1,h-\u0024{padV * 2});" +
+            "s.textContent='html{margin:0!important;padding:0!important;width:'+w+'px!important;height:'+h+'px!important;overflow:hidden!important;}'+" +
+            "'body{box-sizing:content-box!important;display:block!important;margin:0!important;padding:\u0024{padV}px \u0024{padH}px!important;width:'+pageW+'px!important;height:'+pageH+'px!important;min-height:0!important;overflow:visible!important;" +
+            "font-family:serif!important;font-size:\u0024{fontSize}px!important;line-height:\u0024{lineHeight}!important;" +
+            "column-width:'+pageW+'px!important;column-gap:0!important;column-fill:auto!important;}" +
             "p,div,section,blockquote,li{font-size:inherit!important;line-height:inherit!important;color:inherit!important;}" +
-            "img,svg,figure{max-width:100%!important;max-height:'+(h-${padV * 3})+'px!important;height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;${imgFilter}}" +
-            "a{color:${colors.third}!important;}" +
+            "img,svg,figure{max-width:100%!important;max-height:'+(pageH-\u0024{padV})+'px!important;height:auto!important;object-fit:contain!important;break-inside:avoid!important;border-radius:8px;margin:8px auto;display:block;\u0024{imgFilter}}" +
+            "a{color:\u0024{colors.third}!important;}" +
             "h1,h2,h3,h4{line-height:1.25!important;color:inherit!important;break-after:avoid!important;margin-top:0.4em!important;}';" +
-            "var w2=window.innerWidth||1;" +
-            "var total=Math.max(1,Math.ceil(Math.max(document.body.scrollWidth,document.documentElement.scrollWidth)/w2));" +
-            "return total;" +
+            "document.body.offsetHeight;" +
+            "var width=Math.max(document.documentElement.scrollWidth,document.body.scrollWidth,w);" +
+            "return Math.max(1,Math.ceil((width-1)/w));" +
             "})();"
         web.evaluateJavascript(css) { result ->
-            val parsed = result?.trim()?.toIntOrNull()
+            val parsed = result?.trim()?.trim('"')?.toDoubleOrNull()?.toInt()
             if (parsed != null && parsed >= 1) {
                 subPageCount = parsed
                 if (subPage >= subPageCount) subPage = subPageCount - 1
