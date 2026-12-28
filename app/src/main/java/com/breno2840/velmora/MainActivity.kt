@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.app.ProgressDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -41,6 +42,7 @@ import com.breno2840.velmora.data.ImportProgress
 import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReadingTracker
+import com.breno2840.velmora.epub.EpubPublication
 import com.breno2840.velmora.ui.VelmoraUi
 import java.io.File
 import java.util.concurrent.Executors
@@ -504,21 +506,41 @@ class MainActivity : Activity() {
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(48, 42, 34), Color.rgb(26, 24, 21))
             ).apply { cornerRadius = dp(8).toFloat() }
-            coverFrame.addView(
-                VelmoraUi.text(
-                    this,
-                    item.title.take(18).uppercase(),
-                    9,
-                    primary,
-                    bold = true,
-                    serif = true
-                ).apply {
-                    gravity = Gravity.CENTER
-                    textAlignment = View.TEXT_ALIGNMENT_CENTER
-                    setPadding(dp(6), dp(8), dp(6), dp(8))
-                },
-                FrameLayout.LayoutParams(-1, -1)
-            )
+            val fallbackTitle = VelmoraUi.text(
+                this,
+                item.title.take(18).uppercase(),
+                9,
+                primary,
+                bold = true,
+                serif = true
+            ).apply {
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+            }
+            coverFrame.addView(fallbackTitle, FrameLayout.LayoutParams(-1, -1))
+
+            executor.execute {
+                val bitmap = runCatching {
+                    val publication = EpubPublication.open(File(item.contentPath))
+                    val cover = publication.coverFile ?: return@runCatching null
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(cover.absolutePath, bounds)
+                    var sample = 1
+                    while (bounds.outWidth / sample > 420 || bounds.outHeight / sample > 620) {
+                        sample *= 2
+                    }
+                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                    BitmapFactory.decodeFile(cover.absolutePath, options)
+                }.getOrNull()
+                runOnUiThread {
+                    if (bitmap != null && coverImage.parent != null && !isFinishing && !isDestroyed) {
+                        coverImage.setImageBitmap(bitmap)
+                        fallbackTitle.visibility = View.GONE
+                        coverImage.bringToFront()
+                    }
+                }
+            }
         } else if (item.pageFiles.isNotEmpty()) {
             executor.execute {
                 val bitmap = runCatching {
