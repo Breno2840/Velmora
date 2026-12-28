@@ -161,6 +161,7 @@ class EpubReaderActivity : FragmentActivity() {
     private var chapter = 0
     private var subPage = 0
     private var subPageCount = 1
+    private var totalPositions = 0
     private var fontSize = ReaderSettings.DEFAULT_FONT_SIZE
     private var theme = 0
     private var lineHeight = 1.72f
@@ -268,25 +269,11 @@ class EpubReaderActivity : FragmentActivity() {
             setPadding(dp(18), dp(8), dp(18), dp(8))
         }
         seekBar = SeekBar(this).apply {
-            max = (publication.chapters.size - 1).coerceAtLeast(1)
-            progress = chapter
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
-                    if (fromUser && publication.chapters.isNotEmpty()) {
-                        val total = publication.chapters.size
-                        val pct = (((value + 1) * 100f) / total).toInt()
-                        counter.text = "$pct%  •  Capítulo ${value + 1} de $total"
-                    }
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                    val target = seekBar?.progress ?: chapter
-                    if (target != chapter) {
-                        chapter = target
-                        loadChapter()
-                    }
-                }
-            })
+            max = 1000
+            progress = 0
+            isEnabled = false
+            isFocusable = false
+            isClickable = false
         }
         bottomPanel.addView(seekBar, LinearLayout.LayoutParams(-1, -2))
 
@@ -487,6 +474,7 @@ class EpubReaderActivity : FragmentActivity() {
                 val archive = withContext(Dispatchers.IO) { ensureEpubArchive(item) }
                 val readium = withContext(Dispatchers.IO) { parseReadiumPublication(archive) }
                 navigatorPublication = readium
+                totalPositions = withContext(Dispatchers.IO) { readium.positions().size }
                 val storedLocator = prefs.getString("readium_locator", null)
                     ?.let { raw -> runCatching { Locator.fromJSON(JSONObject(raw)) }.getOrNull() }
                 val factory = EpubNavigatorFactory(readium)
@@ -526,7 +514,6 @@ class EpubReaderActivity : FragmentActivity() {
                                 chapterIndexFor(locator)?.let { index ->
                                     if (chapter != index) {
                                         chapter = index
-                                        if (::seekBar.isInitialized) seekBar.progress = chapter
                                         if (::bookmarkBtn.isInitialized) {
                                             bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
                                         }
@@ -850,17 +837,26 @@ class EpubReaderActivity : FragmentActivity() {
     }
 
     private fun updateCounter() {
-        if (::counter.isInitialized && ::publication.isInitialized && publication.chapters.isNotEmpty()) {
-            val total = publication.chapters.size
-            val pct = (((chapter + 1) * 100f) / total).toInt().coerceIn(0, 100)
-            if (::chapterLabel.isInitialized) {
-                chapterLabel.text = "Capítulo ${chapter + 1} • ${publication.chapters[chapter].title}"
-            }
-            counter.text = if (subPageCount > 1) {
-                "$pct%  •  Cap. ${chapter + 1}/$total  •  Pág. ${subPage + 1}/$subPageCount"
-            } else {
-                "$pct%  •  Capítulo ${chapter + 1} de $total"
-            }
+        if (!::counter.isInitialized || !::publication.isInitialized || publication.chapters.isEmpty()) return
+
+        if (::chapterLabel.isInitialized) {
+            chapterLabel.text = "Capítulo ${chapter + 1} • ${publication.chapters[chapter].title}"
+        }
+
+        val locator = currentLocator
+        val progression = (locator?.locations?.totalProgression
+            ?: locator?.locations?.progression
+            ?: 0.0).coerceIn(0.0, 1.0)
+        val percent = (progression * 100).toInt().coerceIn(0, 100)
+        if (::seekBar.isInitialized) {
+            seekBar.progress = (progression * seekBar.max).toInt().coerceIn(0, seekBar.max)
+        }
+
+        val currentPosition = locator?.locations?.position
+        counter.text = if (totalPositions > 0 && currentPosition != null) {
+            "Posição ${currentPosition.coerceIn(1, totalPositions)} / $totalPositions  •  $percent%"
+        } else {
+            "$percent% lido"
         }
     }
 
