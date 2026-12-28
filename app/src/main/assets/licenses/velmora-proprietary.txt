@@ -1,0 +1,21 @@
+Copyright (c) 2026 Breno2840
+
+All rights reserved.
+
+This software and its source code are proprietary and are protected by applicable
+copyright laws and international treaties.
+
+No permission or license is granted to any person to use, reproduce, modify,
+adapt, merge, publish, distribute, sublicense, sell, or create derivative works
+of this software, in whole or in part, without the prior express written
+permission of the copyright holder.
+
+The source code is made available in this repository for viewing and development
+by the copyright holder. Public availability of this repository does not grant
+any rights to reuse, redistribute, or commercially exploit the software.
+
+Third-party components remain subject to their respective licenses. This notice
+does not replace or restrict the rights granted by those third-party licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW.
