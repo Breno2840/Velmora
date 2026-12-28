@@ -1,3 +1,8 @@
+## Em desenvolvimento — Biblioteca sem importação manual
+
+- Removido o botão flutuante de adicionar/importar livros e a ação duplicada no menu.
+- A tela vazia agora explica que o Velmora localiza os livros automaticamente no armazenamento.
+
 ## Em desenvolvimento — Refinamento das configurações, licenças e conquistas
 
 - Simplificada a área de aparência: removida a escolha entre capas e lombadas da tela de configurações; incluída uma entrada de Temas como espaço reservado para personalização futura.
