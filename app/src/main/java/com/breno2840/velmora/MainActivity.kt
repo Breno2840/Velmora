@@ -239,39 +239,9 @@ class MainActivity : Activity() {
 
         root.addView(mainColumn, FrameLayout.LayoutParams(-1, -1))
 
-        // Floating Action Button (+)
-        val fab = TextView(this).apply {
-            text = "+"
-            textSize = 30f
-            gravity = Gravity.CENTER
-            setTextColor(onPrimary)
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(primary)
-            }
-            elevation = dp(8).toFloat()
-            contentDescription = "Adicionar livro"
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                VelmoraUi.animatePress(this)
-                openImporter()
-            }
-        }
-        root.addView(
-            fab,
-            FrameLayout.LayoutParams(dp(58), dp(58)).apply {
-                gravity = Gravity.BOTTOM or Gravity.END
-                rightMargin = dp(20)
-                bottomMargin = dp(90)
-            }
-        )
-
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             mainColumn.setPadding(0, bars.top, 0, bars.bottom)
-            (fab.layoutParams as FrameLayout.LayoutParams).bottomMargin = bars.bottom + dp(88)
             insets
         }
         ViewCompat.requestApplyInsets(root)
@@ -347,18 +317,16 @@ class MainActivity : Activity() {
 
     private fun showOverflowMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, 1, 1, "Adicionar livro")
-        menu.menu.add(0, 2, 2, "Atualizar biblioteca")
-        menu.menu.add(0, 3, 3, "Verificar atualizações")
-        menu.menu.add(0, 4, 4, "Ajustes")
+        menu.menu.add(0, 1, 1, "Atualizar biblioteca")
+        menu.menu.add(0, 2, 2, "Verificar atualizações")
+        menu.menu.add(0, 3, 3, "Ajustes")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                1 -> openImporter()
-                2 -> {
+                1 -> {
                     if (hasStorageAccess()) runStorageScan() else ensureStorageAccess(force = true)
                 }
-                3 -> checkForUpdates(silent = false)
-                4 -> startActivity(Intent(this, SettingsActivity::class.java))
+                2 -> checkForUpdates(silent = false)
+                3 -> startActivity(Intent(this, SettingsActivity::class.java))
             }
             true
         }
@@ -411,7 +379,7 @@ class MainActivity : Activity() {
                 else -> "Nada por aqui"
             }
             val emptySubtitle = if (activeTab == FilterTab.ALL && searchQuery.isBlank()) {
-                "Toque no botão + para adicionar seus livros EPUB, PDF, CBZ ou CBR."
+                "O Velmora procura automaticamente seus livros no armazenamento do dispositivo."
             } else {
                 "Seus livros aparecerão aqui automaticamente."
             }
@@ -435,25 +403,6 @@ class MainActivity : Activity() {
                     setLineSpacing(dp(3).toFloat(), 1f)
                 }
             )
-            if (activeTab == FilterTab.ALL && searchQuery.isBlank()) {
-                empty.addView(
-                    TextView(this).apply {
-                        text = "+  Adicionar livro"
-                        textSize = 14f
-                        gravity = Gravity.CENTER
-                        setTextColor(onPrimary)
-                        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                        background = rounded(primary, dp(24))
-                        setPadding(dp(24), dp(13), dp(24), dp(13))
-                        isClickable = true
-                        setOnClickListener {
-                            VelmoraUi.animatePress(this)
-                            openImporter()
-                        }
-                    },
-                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(24) }
-                )
-            }
             library.addView(empty)
             return
         }
