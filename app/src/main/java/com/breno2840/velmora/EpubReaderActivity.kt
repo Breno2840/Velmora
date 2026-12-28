@@ -146,7 +146,6 @@ class EpubReaderActivity : FragmentActivity() {
     private lateinit var bottomPanel: LinearLayout
     private lateinit var rootLayout: FrameLayout
     private lateinit var titleView: TextView
-    private lateinit var chapterLabel: TextView
     private lateinit var bookmarkBtn: TextView
     private lateinit var seekBar: SeekBar
     private lateinit var clockView: TextView
@@ -221,20 +220,7 @@ class EpubReaderActivity : FragmentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
         }
-        val titleStack = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(titleView, LinearLayout.LayoutParams(-1, -2))
-            chapterLabel = TextView(this@EpubReaderActivity).apply {
-                textSize = 10f
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                text = "Capítulo ${chapter + 1}"
-                alpha = 0.78f
-            }
-            addView(chapterLabel, LinearLayout.LayoutParams(-1, -2))
-        }
-        topBar.addView(titleStack, LinearLayout.LayoutParams(0, -2, 1f))
+        topBar.addView(titleView, LinearLayout.LayoutParams(0, dp(44), 1f))
         bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
             toggleBookmark(chapter)
         }
@@ -422,7 +408,6 @@ class EpubReaderActivity : FragmentActivity() {
             }
             bottomDivider.setBackgroundColor(dividerColor)
             titleView.setTextColor(fgColor)
-            if (::chapterLabel.isInitialized) chapterLabel.setTextColor(mutedColor)
             backBtn.setTextColor(fgColor)
             bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
             counter.setTextColor(mutedColor)
@@ -840,22 +825,22 @@ class EpubReaderActivity : FragmentActivity() {
     private fun updateCounter() {
         if (!::counter.isInitialized || !::publication.isInitialized || publication.chapters.isEmpty()) return
 
-        if (::chapterLabel.isInitialized) {
-            chapterLabel.text = "Capítulo ${chapter + 1} • ${publication.chapters[chapter].title}"
-        }
-
         val locator = currentLocator
         val progression = (locator?.locations?.totalProgression
             ?: locator?.locations?.progression
             ?: 0.0).coerceIn(0.0, 1.0)
-        val percent = (progression * 100).toInt().coerceIn(0, 100)
+        // Readium reports the locator at the start of the final spread; treat the
+        // last part of the final chapter as complete so the reader can reach 100%.
+        val isAtEnd = chapter >= publication.chapters.lastIndex && progression >= 0.98
+        val displayProgression = if (isAtEnd) 1.0 else progression
+        val percent = Math.round((displayProgression * 100).toFloat()).coerceIn(0, 100)
         if (::seekBar.isInitialized) {
-            seekBar.progress = (progression * seekBar.max).toInt().coerceIn(0, seekBar.max)
+            seekBar.progress = (displayProgression * seekBar.max).toInt().coerceIn(0, seekBar.max)
         }
 
         val currentPosition = locator?.locations?.position
         counter.text = if (totalPositions > 0 && currentPosition != null) {
-            "Posição ${currentPosition.coerceIn(1, totalPositions)} / $totalPositions  •  $percent%"
+            "Pág. ${currentPosition.coerceIn(1, totalPositions)} / $totalPositions  •  $percent%"
         } else {
             "$percent% lido"
         }
