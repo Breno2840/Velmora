@@ -238,6 +238,7 @@ class EpubReaderActivity : FragmentActivity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
+        topBar.bringToFront()
 
         // Subtle divider above bottom controls
         bottomDivider = View(this)
@@ -319,13 +320,15 @@ class EpubReaderActivity : FragmentActivity() {
         bottomPanel.addView(iconBar)
 
         bottomPanel.background = readerPanel()
+        val pillWidthDp = minOf(
+            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
+            360
+        ).coerceAtLeast(260)
         rootLayout.addView(bottomPanel, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
+            dp(pillWidthDp),
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            leftMargin = dp(18)
-            rightMargin = dp(18)
             bottomMargin = dp(18)
         })
         setContentView(rootLayout)
