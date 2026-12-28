@@ -39,7 +39,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.epub.css.RsProperties
-import org.readium.r2.navigator.input.DirectionalNavigationAdapter
+import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.Color as ReadiumColor
@@ -359,6 +359,7 @@ class EpubReaderActivity : FragmentActivity() {
         updateCounter()
     }
 
+    @OptIn(ExperimentalReadiumApi::class)
     private fun applyReadingStyle() {
         val colors = when (theme) {
             1 -> Triple("#141414", "#EAE6DE", "#F2C94C")
@@ -398,6 +399,7 @@ class EpubReaderActivity : FragmentActivity() {
         navigator?.submitPreferences(readiumPreferences())
     }
 
+    @OptIn(ExperimentalReadiumApi::class)
     private fun readiumPreferences(): EpubPreferences {
         val colors = when (theme) {
             1 -> Triple("#141414", "#EAE6DE", "#F2C94C")
