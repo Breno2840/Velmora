@@ -573,8 +573,8 @@ class EpubReaderActivity : FragmentActivity() {
 
     private fun chapterIndexFor(locator: Locator): Int? {
         val href = android.net.Uri.decode(locator.href.toString().substringBefore('#')).trimStart('/')
-        return publication.chapters.indexOfFirst { chapterFile ->
-            val relative = chapterFile.relativeTo(contentDirectory).invariantSeparatorsPath
+        return publication.chapters.indexOfFirst { chapter ->
+            val relative = chapter.file.relativeTo(contentDirectory).invariantSeparatorsPath
             href == relative || href.endsWith("/$relative")
         }.takeIf { it >= 0 }
     }
