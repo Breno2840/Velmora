@@ -25,7 +25,7 @@ object AchievementStore {
             count > 0 && item.hasProgress && item.lastPage >= count - 1
         }
         return listOf(
-            Achievement("first_minute", "Primeiros minutos", "Leite por 1 minuto de leitura", "✧", totalTime, 60_000L),
+            Achievement("first_minute", "Primeiros minutos", "Leia por 1 minuto", "✧", totalTime, 60_000L),
             Achievement("reading_hour", "Uma hora de história", "Acumule 1 hora de leitura", "◷", totalTime, 3_600_000L),
             Achievement("marathon", "Maratona Velmora", "Acumule 10 horas de leitura", "♛", totalTime, 36_000_000L),
             Achievement("collector", "Colecionador", "Tenha 5 publicações na biblioteca", "▤", items.size.toLong(), 5L),
