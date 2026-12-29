@@ -28,7 +28,6 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -340,7 +339,7 @@ class MainActivity : Activity() {
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> {
-                    if (hasStorageAccess()) runStorageScan() else ensureStorageAccess(force = true)
+                    if (hasStorageAccess()) runStorageScan(force = true) else ensureStorageAccess(force = true)
                 }
                 2 -> checkForUpdates(silent = false)
                 3 -> startActivity(Intent(this, SettingsActivity::class.java))
@@ -831,11 +830,17 @@ class MainActivity : Activity() {
     private fun runStorageScan(force: Boolean = false) {
         if (scanInProgress || !hasStorageAccess()) return
         val now = SystemClock.elapsedRealtime()
-        if (!force && now - lastStorageScanAt < STORAGE_SCAN_INTERVAL_MS) return
+        if (!force && lastStorageScanAt != 0L && now - lastStorageScanAt < STORAGE_SCAN_INTERVAL_MS) return
         lastStorageScanAt = now
         scanInProgress = true
         if (::importStatus.isInitialized) {
             importStatusText.visibility = View.GONE
+            importStatus.setPadding(dp(7), dp(7), dp(7), dp(7))
+            importStatus.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(230, Color.red(surface), Color.green(surface), Color.blue(surface)))
+                setStroke(dp(1), dividerColor)
+            }
             importStatus.animate().cancel()
             importStatus.visibility = View.VISIBLE
             importStatus.bringToFront()
