@@ -1,3 +1,9 @@
+## Ajustes visuais do leitor
+
+- Indicador da busca automática agora é somente um ponto, sem fundo ou contorno oval.
+- Leitor CBR alinhado ao EPUB: barras superior e inferior em pílulas centralizadas, largura contida e cantos mais arredondados; título com tipografia serifada.
+- A apresentação detalhada do progresso de importação continua usando sua própria pílula.
+
 ## Melhorias na biblioteca
 
 - Atualização do progresso de leitura revalidada após o retorno do leitor, aguardando a persistência final da posição do EPUB antes de comparar os dados da estante.
