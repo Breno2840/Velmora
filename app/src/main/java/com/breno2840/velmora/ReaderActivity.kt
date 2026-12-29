@@ -122,11 +122,11 @@ class ReaderActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(5), dp(8), dp(5))
+            setPadding(dp(8), dp(6), dp(8), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xC9161918.toInt())
-                cornerRadius = dp(15).toFloat()
-                setStroke(dp(1), 0x263B403B)
+                setColor(0xE61D1D1D.toInt())
+                cornerRadius = dp(32).toFloat()
+                setStroke(dp(1), 0x55343936)
             }
             elevation = dp(10).toFloat()
         }
@@ -137,10 +137,11 @@ class ReaderActivity : Activity() {
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
-            text = manga.title; textSize = 14f; setTextColor(0xFFF2F0EA.toInt())
+            text = manga.title; textSize = 15f; setTextColor(0xFFF2F0EA.toInt())
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(6), 0)
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
         }
         pageCounter = TextView(this).apply {
             setTextColor(0xFFE2D8CA.toInt()); textSize = 11f
@@ -166,17 +167,21 @@ class ReaderActivity : Activity() {
         top.addView(pageCounter)
         top.addView(settings, LinearLayout.LayoutParams(dp(42), dp(44)))
         topBar = top
-        root.addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
-            setMargins(dp(12), dp(10), dp(12), 0)
+        val readerPillWidth = minOf(
+            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
+            360
+        ).coerceAtLeast(260)
+        root.addView(topBar, FrameLayout.LayoutParams(dp(readerPillWidth), dp(62), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = dp(16)
         })
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(3), dp(12), dp(5))
+            setPadding(dp(18), dp(8), dp(18), dp(8))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xC9161918.toInt())
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), 0x263B403B)
+                setColor(0xE61D1D1D.toInt())
+                cornerRadius = dp(32).toFloat()
+                setStroke(dp(1), 0x55343936)
             }
             elevation = dp(8).toFloat()
         }
@@ -216,17 +221,17 @@ class ReaderActivity : Activity() {
         actions.addView(control("›") { nextPage() }, LinearLayout.LayoutParams(dp(42), dp(32)))
         bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(32)))
         bottomBar = bottom
-        root.addView(bottomBar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            setMargins(dp(12), 0, dp(12), dp(12))
+        root.addView(bottomBar, FrameLayout.LayoutParams(dp(readerPillWidth), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(18)
         })
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val topParams = topBar.layoutParams as FrameLayout.LayoutParams
-            topParams.setMargins(dp(12) + bars.left, dp(10) + bars.top, dp(12) + bars.right, 0)
+            topParams.setMargins(dp(12) + bars.left, maxOf(dp(16), bars.top + dp(10)), dp(12) + bars.right, 0)
             topBar.layoutParams = topParams
             val bottomParams = bottomBar.layoutParams as FrameLayout.LayoutParams
-            bottomParams.setMargins(dp(12) + bars.left, 0, dp(12) + bars.right, dp(12) + bars.bottom)
+            bottomParams.setMargins(dp(12) + bars.left, 0, dp(12) + bars.right, maxOf(dp(18), bars.bottom + dp(18)))
             bottomBar.layoutParams = bottomParams
             insets
         }
