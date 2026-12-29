@@ -28,18 +28,12 @@ import com.breno2840.velmora.data.MangaItem
 import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReaderSettings
 import com.breno2840.velmora.data.ReadingTracker
-import com.irurueta.android.gl.curl.CurlTextureView
 
 class ReaderActivity : Activity() {
     private lateinit var manga: MangaItem
     private lateinit var image: ImageView
-    private lateinit var curlView: CurlTextureView
-    private lateinit var readerRoot: FrameLayout
-    private lateinit var pageProvider: VelmoraPageProvider
-    private var currentBitmap: Bitmap? = null
     private var touchDownX = 0f
     private var touchDownY = 0f
-    private var lastTapX = 0f
     private var touchMoved = false
     private lateinit var topBar: View
     private lateinit var bottomBar: View
@@ -53,7 +47,6 @@ class ReaderActivity : Activity() {
     private var swipeNavigation = true
     private var showPageIndicator = true
     private var keepScreenOn = false
-    private var pageAnimation = true
     private var fitMode = FIT_SCREEN
 
     private val preferences by lazy {
@@ -81,10 +74,6 @@ class ReaderActivity : Activity() {
             KEY_KEEP_SCREEN_ON,
             globalPreferences.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
         )
-        pageAnimation = preferences.getBoolean(
-            "page_animation",
-            globalPreferences.getBoolean(ReaderSettings.PAGE_ANIMATION, true)
-        )
         fitMode = preferences.getInt(KEY_FIT, FIT_SCREEN).coerceIn(FIT_SCREEN, ORIGINAL_SIZE)
         if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -94,27 +83,41 @@ class ReaderActivity : Activity() {
             else if (rtl) manga.pageFiles.lastIndex else 0
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        readerRoot = root
         image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             isClickable = false
         }
         root.addView(image, FrameLayout.LayoutParams(-1, -1))
 
-        // OpenGL ES page mesh: the library owns the finger-tracking curl,
-        // front/back textures, paper curvature and dynamic shadows.
-        curlView = CurlTextureView(this).apply {
-            maxCurlSplitsInMesh = 64
-            drawShadowInMesh = true
-            shadowInnerColorInMesh = floatArrayOf(0f, 0f, 0f, 0.34f)
-            shadowOuterColorInMesh = floatArrayOf(0f, 0f, 0f, 0f)
-            colorFactorOffsetInMesh = 0.24f
-            animationDurationTime = 720
-            pageJumpDurationTime = 720L
-            allowLastPageCurl = false
-            setBackgroundColor(Color.TRANSPARENT)
+        image.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touchDownX = event.x
+                    touchDownY = event.y
+                    touchMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.abs(event.x - touchDownX) > dp(12) ||
+                        kotlin.math.abs(event.y - touchDownY) > dp(12)) touchMoved = true
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.x - touchDownX
+                    val dy = event.y - touchDownY
+                    val threshold = dp(48)
+                    if (swipeNavigation && kotlin.math.abs(dx) >= threshold &&
+                        kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
+                        if (dx < 0) nextPage() else previousPage()
+                    } else if (!touchMoved) {
+                        handlePageTap(event.x)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
+                else -> true
+            }
         }
-        root.addView(curlView, FrameLayout.LayoutParams(1, 1, Gravity.CENTER))
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -192,12 +195,8 @@ class ReaderActivity : Activity() {
                 override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
                 override fun onStopTrackingTouch(seekBar: SeekBar) {
                     navigatedThisSession = true
-                    if (curlView.pageProvider != null) {
-                        curlView.setSmoothCurrentIndex(seekBar.progress)
-                    } else {
-                        page = if (rtl) manga.pageFiles.lastIndex - seekBar.progress else seekBar.progress
-                        renderPage()
-                    }
+                    page = sourceIndexForDisplay(seekBar.progress)
+                    renderPage()
                 }
             })
         }
@@ -232,127 +231,18 @@ class ReaderActivity : Activity() {
             insets
         }
         ViewCompat.requestApplyInsets(root)
-        root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCurlBounds() }
         applyReaderAppearance()
 
-        pageProvider = VelmoraPageProvider(this, manga, rtl) {
-            fitMode == ORIGINAL_SIZE
-        }
-        curlView.currentIndexChangedListener = object : CurlTextureView.CurrentIndexChangedListener {
-            override fun onCurrentIndexChanged(view: CurlTextureView, currentIndex: Int) {
-                if (currentIndex !in 0 until manga.pageFiles.size) return
-                val newPage = pageProvider.sourceIndexForDisplay(currentIndex)
-                if (newPage != page) {
-                    page = newPage
-                    navigatedThisSession = true
-                    ReadingTracker.recordPageTurn(this@ReaderActivity, manga.id)
-                }
-                MangaLibraryStore.updateProgress(this@ReaderActivity, manga.id, page)
-                updatePageCounter()
-                if (::pageSeekBar.isInitialized) pageSeekBar.progress = currentIndex
-                pageProvider.preloadAround(currentIndex)
-            }
-        }
-        curlView.pageClickListener = object : CurlTextureView.PageClickListener {
-            override fun onPageClick(view: CurlTextureView, currentIndex: Int): Boolean {
-                // CurlTextureView owns drag gestures. Only handle a genuine tap here,
-                // and ignore taps while a curl/settling animation is already active.
-                if (touchMoved || view.curlState != CurlTextureView.CURL_NONE) return true
-                handlePageTap(lastTapX)
-                return true
-            }
-        }
-        curlView.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    touchDownX = event.x
-                    touchDownY = event.y
-                    lastTapX = event.x
-                    touchMoved = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    lastTapX = event.x
-                    if (kotlin.math.abs(event.x - touchDownX) > dp(12) ||
-                        kotlin.math.abs(event.y - touchDownY) > dp(12)) {
-                        touchMoved = true
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    lastTapX = event.x
-                    if (!swipeNavigation) {
-                        if (!touchMoved) handlePageTap(event.x)
-                        return@setOnTouchListener true
-                    }
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    if (!swipeNavigation) return@setOnTouchListener true
-                }
-            }
-            !swipeNavigation
-        }
-
-        curlView.pageProvider = pageProvider
-        curlView.setCurrentIndex(pageProvider.displayIndexForSource(page))
         renderPage()
-        val initialDisplayIndex = pageProvider.displayIndexForSource(page)
-        pageProvider.preloadAround(initialDisplayIndex) {
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) {
-                    image.setImageDrawable(null)
-                    image.visibility = View.GONE
-                }
-            }
-        }
     }
 
     private fun renderPage() {
-        currentBitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 1800)
-        image.setImageBitmap(currentBitmap)
-        updateCurlBounds()
+        val bitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 1800)
+        image.setImageBitmap(bitmap)
         updatePageCounter()
-        val displayIndex = if (::pageProvider.isInitialized) {
-            pageProvider.displayIndexForSource(page)
-        } else if (rtl) manga.pageFiles.lastIndex - page else page
-        pageSeekBar.progress = displayIndex
+        pageSeekBar.progress = displayIndexForSource(page)
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
         MangaLibraryStore.updateProgress(this, manga.id, page)
-        if (::curlView.isInitialized && curlView.pageProvider != null) {
-            curlView.setCurrentIndex(displayIndex)
-        }
-    }
-
-
-    /**
-     * Keep the OpenGL surface exactly inside the displayed page rectangle.
-     * A full-screen CurlTextureView makes the curl mesh use the entire device
-     * viewport, allowing the folded sheet to spill over the page and reader bars.
-     */
-    private fun updateCurlBounds() {
-        if (!::readerRoot.isInitialized || !::curlView.isInitialized) return
-        val rootWidth = readerRoot.width
-        val rootHeight = readerRoot.height
-        val bitmap = currentBitmap
-        if (rootWidth <= 0 || rootHeight <= 0 || bitmap == null ||
-            bitmap.width <= 0 || bitmap.height <= 0) return
-
-        val scale = if (fitMode == ORIGINAL_SIZE) {
-            1f
-        } else {
-            minOf(
-                rootWidth.toFloat() / bitmap.width,
-                rootHeight.toFloat() / bitmap.height
-            )
-        }
-        val pageWidth = (bitmap.width * scale).toInt().coerceIn(1, rootWidth)
-        val pageHeight = (bitmap.height * scale).toInt().coerceIn(1, rootHeight)
-        val params = curlView.layoutParams as FrameLayout.LayoutParams
-        if (params.width != pageWidth || params.height != pageHeight ||
-            params.gravity != Gravity.CENTER) {
-            params.width = pageWidth
-            params.height = pageHeight
-            params.gravity = Gravity.CENTER
-            curlView.layoutParams = params
-        }
     }
 
     private fun updatePageCounter() {
@@ -364,28 +254,25 @@ class ReaderActivity : Activity() {
 
     private fun goToLastPage() = navigateToDisplayIndex(manga.pageFiles.lastIndex)
 
+    private fun sourceIndexForDisplay(displayIndex: Int): Int =
+        if (rtl) manga.pageFiles.lastIndex - displayIndex else displayIndex
+
+    private fun displayIndexForSource(sourceIndex: Int): Int =
+        if (rtl) manga.pageFiles.lastIndex - sourceIndex else sourceIndex
+
     private fun navigateToDisplayIndex(displayIndex: Int) {
         if (displayIndex !in manga.pageFiles.indices) return
         navigatedThisSession = true
-        if (curlView.pageProvider != null && pageAnimation) {
-            curlView.setSmoothCurrentIndex(displayIndex)
-        } else {
-            page = pageProvider.sourceIndexForDisplay(displayIndex)
-            renderPage()
-        }
+        page = sourceIndexForDisplay(displayIndex)
+        renderPage()
     }
 
     private fun handlePageTap(x: Float) {
-        val width = curlView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val provider = if (::pageProvider.isInitialized) pageProvider else return
-        val currentDisplay = curlView.currentIndex
+        val width = image.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val currentDisplay = displayIndexForSource(page)
         when {
-            x < width * 0.30f -> {
-                if (currentDisplay > 0) curlView.setCurrentIndex(currentDisplay - 1)
-            }
-            x > width * 0.70f -> {
-                if (currentDisplay < provider.pageCount - 1) curlView.setCurrentIndex(currentDisplay + 1)
-            }
+            x < width * 0.30f -> previousPage()
+            x > width * 0.70f -> nextPage()
             else -> toggleBars()
         }
     }
@@ -427,18 +314,20 @@ class ReaderActivity : Activity() {
     }
 
     private fun nextPage() {
-        val next = curlView.currentIndex + 1
+        val next = displayIndexForSource(page) + 1
         if (next < manga.pageFiles.size) navigateToDisplayIndex(next)
     }
 
     private fun previousPage() {
-        val previous = curlView.currentIndex - 1
+        val previous = displayIndexForSource(page) - 1
         if (previous >= 0) navigateToDisplayIndex(previous)
     }
 
     private fun turnToPage(target: Int) {
         if (target !in manga.pageFiles.indices) return
-        navigateToDisplayIndex(pageProvider.displayIndexForSource(target))
+        page = target
+        navigatedThisSession = true
+        renderPage()
     }
 
     private fun applyReaderAppearance() {
@@ -447,9 +336,7 @@ class ReaderActivity : Activity() {
         if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (::pageSeekBar.isInitialized) {
-            pageSeekBar.progress = if (::pageProvider.isInitialized) {
-                pageProvider.displayIndexForSource(page)
-            } else if (rtl) manga.pageFiles.lastIndex - page else page
+            pageSeekBar.progress = displayIndexForSource(page)
         }
         val actions = (bottomBar as? LinearLayout)?.getChildAt(1) as? LinearLayout
         (actions?.getChildAt(1) as? TextView)?.text = if (rtl) "›" else "‹"
@@ -485,7 +372,6 @@ class ReaderActivity : Activity() {
         content.addView(settingGroup(fit))
 
         content.addView(sectionTitle("COMPORTAMENTO"))
-        val animationSwitch = settingSwitch("Animação de virar página", pageAnimation)
         val swipeSwitch = settingSwitch("Virar páginas ao arrastar", swipeNavigation)
         val counterSwitch = settingSwitch("Exibir posição da leitura", showPageIndicator)
         val screenSwitch = settingSwitch("Manter tela ligada", keepScreenOn)
@@ -493,8 +379,6 @@ class ReaderActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(4), dp(14), dp(4))
             background = readerPanel()
-            addView(animationSwitch)
-            addView(dividerLine())
             addView(swipeSwitch)
             addView(dividerLine())
             addView(counterSwitch)
@@ -517,29 +401,15 @@ class ReaderActivity : Activity() {
                 if (!sessionStartedWithProgress && !navigatedThisSession) {
                     page = if (rtl) manga.pageFiles.lastIndex else 0
                 }
-                if (::pageProvider.isInitialized) pageProvider.setDirectionRightToLeft(rtl)
                 applyReaderAppearance()
                 renderPage()
-                if (::pageProvider.isInitialized && curlView.pageProvider != null) {
-                    pageProvider.preloadAround(pageProvider.displayIndexForSource(page)) {
-                        runOnUiThread {
-                            if (!isFinishing && !isDestroyed) {
-                                curlView.setCurrentIndex(pageProvider.displayIndexForSource(page))
-                            }
-                        }
-                    }
-                }
             }
         }
         fit.setOnCheckedChangeListener { _, checkedId ->
             fitMode = if (checkedId == original.id) ORIGINAL_SIZE else FIT_SCREEN
             preferences.edit().putInt(KEY_FIT, fitMode).apply()
             applyReaderAppearance()
-            if (curlView.pageProvider != null) curlView.setCurrentIndex(curlView.currentIndex)
-        }
-        animationSwitch.setOnCheckedChangeListener { _, checked ->
-            pageAnimation = checked
-            preferences.edit().putBoolean("page_animation", checked).apply()
+            renderPage()
         }
         swipeSwitch.setOnCheckedChangeListener { _, checked ->
             swipeNavigation = checked
@@ -643,18 +513,15 @@ class ReaderActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::manga.isInitialized) ReadingTracker.start(this, manga.id)
-        if (::curlView.isInitialized) curlView.onResume()
     }
 
     override fun onPause() {
         if (::manga.isInitialized) ReadingTracker.stop(this)
-        if (::curlView.isInitialized) curlView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
         if (::manga.isInitialized) ReadingTracker.stop(this)
-        if (::pageProvider.isInitialized) pageProvider.close()
         super.onDestroy()
     }
 
