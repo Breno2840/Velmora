@@ -783,15 +783,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // EPUB may persist its final Readium locator during the reader's pause transition.
-        // Recheck after that save settles, without rebuilding the shelf when nothing changed.
+        // Always reload the shelf after returning from a reader. The reader persists
+        // progress independently, so relying on a cached render-key comparison can leave
+        // every visible book showing stale progress.
         window.decorView.postDelayed({
-            if (!isFinishing && !isDestroyed && ::library.isInitialized &&
-                libraryRenderKey() != lastRenderedLibraryKey
-            ) {
+            if (!isFinishing && !isDestroyed && ::library.isInitialized) {
                 refreshLibrary(animate = false)
             }
-        }, 250L)
+        }, 350L)
         if (pendingUpdateApk != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.canRequestPackageInstalls()
         ) {
