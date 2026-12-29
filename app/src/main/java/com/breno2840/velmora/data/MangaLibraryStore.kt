@@ -28,7 +28,8 @@ data class MangaItem(
     val sourcePath: String = "",
     val contentCount: Int = 0,
     val favorite: Boolean = false,
-    val read: Boolean = false
+    val read: Boolean = false,
+    val progression: Double = 0.0
 )
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
@@ -66,7 +67,8 @@ object MangaLibraryStore {
                     sourcePath = item.optString("sourcePath", ""),
                     contentCount = item.optInt("contentCount", if (contentType == "epub") 0 else pagePaths.size),
                     favorite = item.optBoolean("favorite", false),
-                    read = item.optBoolean("read", false)
+                    read = item.optBoolean("read", false),
+                    progression = item.optDouble("progression", 0.0).coerceIn(0.0, 1.0)
                 )
             }
         }.getOrDefault(emptyList())
@@ -85,6 +87,18 @@ object MangaLibraryStore {
             it.copy(
                 lastPage = page.coerceAtLeast(0).coerceAtMost(maximum.coerceAtLeast(0)),
                 hasProgress = true
+            )
+        })
+    }
+
+    fun updateEpubProgress(context: Context, id: String, chapter: Int, progression: Double) {
+        val normalized = progression.coerceIn(0.0, 1.0)
+        save(context, all(context).map { item ->
+            if (item.id != id) return@map item
+            item.copy(
+                lastPage = chapter.coerceAtLeast(0).coerceAtMost((item.contentCount - 1).coerceAtLeast(0)),
+                hasProgress = true,
+                progression = normalized
             )
         })
     }
@@ -401,6 +415,7 @@ object MangaLibraryStore {
 
     fun scanStorage(context: Context): Int {
         val existing = all(context).toMutableList()
+        val discovered = mutableListOf<MangaItem>()
         val knownPaths = existing.map { it.sourcePath }.filter { it.isNotBlank() }.toMutableSet()
         val roots = mutableListOf<File>()
         val primary = Environment.getExternalStorageDirectory()
@@ -426,6 +441,7 @@ object MangaLibraryStore {
                 if (ext == "epub") {
                     val item = importScannedEpub(context, file) ?: return@fileLoop
                     existing.add(item)
+                    discovered.add(item)
                     knownPaths.add(path)
                     added++
                     return@fileLoop
@@ -453,8 +469,10 @@ object MangaLibraryStore {
                     val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
                     val id = "scan_" + digest.take(12).joinToString("") { "%02x".format(it) }
                     if (existing.any { it.id == id }) return@fileLoop
-                    existing.add(MangaItem(id, file.nameWithoutExtension.ifBlank { "Publicação" },
-                        names, contentType = "archive", sourcePath = path, contentCount = names.size))
+                    val item = MangaItem(id, file.nameWithoutExtension.ifBlank { "Publicação" },
+                        names, contentType = "archive", sourcePath = path, contentCount = names.size)
+                    existing.add(item)
+                    discovered.add(item)
                     knownPaths.add(path)
                     added++
                 } catch (_: Exception) {
@@ -462,7 +480,16 @@ object MangaLibraryStore {
                 }
             }
         }
-        if (added > 0) save(context, existing)
+        if (added > 0) {
+            // Merge discoveries into the latest persisted list instead of saving the
+            // scan's stale snapshot, which may overwrite progress changed by a reader.
+            val latest = all(context)
+            val latestIds = latest.mapTo(HashSet()) { it.id }
+            val latestPaths = latest.mapNotNullTo(HashSet()) { it.sourcePath.takeIf(String::isNotBlank) }
+            val merged = latest + discovered.filter { it.id !in latestIds &&
+                (it.sourcePath.isBlank() || it.sourcePath !in latestPaths) }
+            save(context, merged)
+        }
         return added
     }
 
@@ -539,7 +566,8 @@ object MangaLibraryStore {
                 .put("hasProgress", manga.hasProgress).put("contentType", manga.contentType)
                 .put("contentPath", manga.contentPath).put("sourcePath", manga.sourcePath)
                 .put("contentCount", manga.contentCount)
-                .put("favorite", manga.favorite).put("read", manga.read))
+                .put("favorite", manga.favorite).put("read", manga.read)
+                .put("progression", manga.progression))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ITEMS, array.toString()).apply()
     }
