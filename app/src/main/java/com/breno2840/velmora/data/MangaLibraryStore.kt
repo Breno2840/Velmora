@@ -38,6 +38,7 @@ class DuplicateImportException(val existingTitle: String) : Exception("Este arqu
 
 object MangaLibraryStore {
     private const val PREFS = "velmora_library"
+    private val mutationLock = Any()
     private const val KEY_ITEMS = "items"
     private const val MAX_PAGES = 2000
     private const val MAX_FILE_BYTES = 40L * 1024 * 1024
@@ -76,7 +77,7 @@ object MangaLibraryStore {
 
     fun find(context: Context, id: String): MangaItem? = all(context).firstOrNull { it.id == id }
 
-    fun updateProgress(context: Context, id: String, page: Int) {
+    fun updateProgress(context: Context, id: String, page: Int) = synchronized(mutationLock) {
         save(context, all(context).map {
             if (it.id != id) return@map it
             val maximum = when {
@@ -91,7 +92,7 @@ object MangaLibraryStore {
         })
     }
 
-    fun updateEpubProgress(context: Context, id: String, chapter: Int, progression: Double) {
+    fun updateEpubProgress(context: Context, id: String, chapter: Int, progression: Double) = synchronized(mutationLock) {
         val normalized = progression.coerceIn(0.0, 1.0)
         save(context, all(context).map { item ->
             if (item.id != id) return@map item
@@ -480,12 +481,14 @@ object MangaLibraryStore {
                 }
             }
         }
-        if (added > 0) {
+        if (added > 0) synchronized(mutationLock) {
             // Merge discoveries into the latest persisted list instead of saving the
             // scan's stale snapshot, which may overwrite progress changed by a reader.
             val latest = all(context)
             val latestIds = latest.mapTo(HashSet()) { it.id }
-            val latestPaths = latest.mapNotNullTo(HashSet()) { it.sourcePath.takeIf(String::isNotBlank) }
+            val latestPaths = latest.mapNotNullTo(HashSet()) { item ->
+                item.sourcePath.takeIf { it.isNotBlank() }
+            }
             val merged = latest + discovered.filter { it.id !in latestIds &&
                 (it.sourcePath.isBlank() || it.sourcePath !in latestPaths) }
             save(context, merged)
