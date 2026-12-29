@@ -190,13 +190,8 @@ class MainActivity : Activity() {
         importStatus = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(230, Color.red(surface), Color.green(surface), Color.blue(surface)))
-                setStroke(dp(1), dividerColor)
-            }
-            elevation = dp(4).toFloat()
+            setPadding(0, 0, 0, 0)
+            background = null
             alpha = 0f
             visibility = View.GONE
         }
@@ -247,7 +242,7 @@ class MainActivity : Activity() {
         mainColumn.addView(bottom)
 
         root.addView(mainColumn, FrameLayout.LayoutParams(-1, -1))
-        root.addView(importStatus, FrameLayout.LayoutParams(-2, dp(42), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+        root.addView(importStatus, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(108)
         })
 
@@ -841,11 +836,11 @@ class MainActivity : Activity() {
         scanInProgress = true
         if (::importStatus.isInitialized) {
             importStatusText.visibility = View.GONE
-            importStatus.setPadding(dp(7), dp(7), dp(7), dp(7))
-            importStatus.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(230, Color.red(surface), Color.green(surface), Color.blue(surface)))
-                setStroke(dp(1), dividerColor)
+            importStatus.setPadding(0, 0, 0, 0)
+            importStatus.background = null
+            importStatus.layoutParams = (importStatus.layoutParams as FrameLayout.LayoutParams).apply {
+                width = dp(8)
+                height = dp(8)
             }
             importStatus.animate().cancel()
             importStatus.visibility = View.VISIBLE
