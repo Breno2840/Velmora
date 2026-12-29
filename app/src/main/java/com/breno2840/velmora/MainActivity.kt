@@ -13,6 +13,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Environment
 import android.provider.Settings
 import android.text.Editable
@@ -65,6 +66,8 @@ class MainActivity : Activity() {
     private lateinit var searchInput: EditText
     private lateinit var importStatus: LinearLayout
     private lateinit var importStatusText: TextView
+    private var lastRenderedLibraryKey = ""
+    private var lastStorageScanAt = 0L
     private lateinit var homeScroll: ScrollView
     private var pendingUpdateApk: File? = null
 
@@ -184,31 +187,30 @@ class MainActivity : Activity() {
         mainColumn.addView(VelmoraUi.divider(this))
         buildTabs()
 
-        // Scan status: floating pill, independent from the library layout.
+        // Scan status: a tiny, unobtrusive dot; detailed text is reserved for manual imports.
         importStatus = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(9), dp(16), dp(9))
+            gravity = Gravity.CENTER
+            setPadding(dp(7), dp(7), dp(7), dp(7))
             background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.argb(248, Color.red(surface), Color.green(surface), Color.blue(surface)))
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(230, Color.red(surface), Color.green(surface), Color.blue(surface)))
                 setStroke(dp(1), dividerColor)
             }
-            elevation = dp(8).toFloat()
+            elevation = dp(4).toFloat()
             alpha = 0f
-            scaleX = 0.96f
-            scaleY = 0.96f
             visibility = View.GONE
         }
-        val scanIndicator = ProgressBar(this).apply {
-            isIndeterminate = true
-            indeterminateTintList = android.content.res.ColorStateList.valueOf(primary)
+        val scanIndicator = View(this).apply {
+            background = rounded(primary, dp(4))
+            contentDescription = "Procurando publicações"
         }
-        importStatus.addView(scanIndicator, LinearLayout.LayoutParams(dp(16), dp(16)))
-        importStatusText = VelmoraUi.text(this, "Procurando publicações…", 12, textColor, bold = true)
+        importStatus.addView(scanIndicator, LinearLayout.LayoutParams(dp(8), dp(8)))
+        importStatusText = VelmoraUi.text(this, "", 12, textColor, bold = true).apply {
+            visibility = View.GONE
+        }
         importStatus.addView(importStatusText, LinearLayout.LayoutParams(-2, -2).apply {
-            leftMargin = dp(10)
+            leftMargin = dp(8)
         })
 
         // Book list scroll area
@@ -378,10 +380,21 @@ class MainActivity : Activity() {
     private fun totalUnits(item: MangaItem): Int =
         if (item.contentCount > 0) item.contentCount else item.pageFiles.size
 
+    private fun libraryRenderKey(): String = buildString {
+        append(activeTab.name).append('|').append(sortMode.name).append('|').append(searchQuery)
+        filteredItems().forEach { item ->
+            append('|').append(item.id).append(':').append(item.title)
+                .append(':').append(item.lastPage).append(':').append(item.hasProgress)
+                .append(':').append(item.favorite).append(':').append(item.read)
+                .append(':').append(item.contentCount)
+        }
+    }
+
     private fun refreshLibrary(animate: Boolean = false) {
         if (!::library.isInitialized) return
-        library.removeAllViews()
         val items = filteredItems()
+        lastRenderedLibraryKey = libraryRenderKey()
+        library.removeAllViews()
 
         if (items.isEmpty()) {
             val emptyTitle = when {
@@ -776,7 +789,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::library.isInitialized) refreshLibrary(animate = false)
+        if (::library.isInitialized && libraryRenderKey() != lastRenderedLibraryKey) {
+            refreshLibrary(animate = false)
+        }
         if (pendingUpdateApk != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.canRequestPackageInstalls()
         ) {
@@ -813,23 +828,19 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun runStorageScan() {
+    private fun runStorageScan(force: Boolean = false) {
         if (scanInProgress || !hasStorageAccess()) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastStorageScanAt < STORAGE_SCAN_INTERVAL_MS) return
+        lastStorageScanAt = now
         scanInProgress = true
         if (::importStatus.isInitialized) {
-            importStatusText.text = "Procurando publicações…"
+            importStatusText.visibility = View.GONE
             importStatus.animate().cancel()
             importStatus.visibility = View.VISIBLE
             importStatus.bringToFront()
             importStatus.alpha = 0f
-            importStatus.scaleX = 0.96f
-            importStatus.scaleY = 0.96f
-            importStatus.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(180)
-                .start()
+            importStatus.animate().alpha(1f).setDuration(140).start()
         }
         executor.execute {
             val result = runCatching { MangaLibraryStore.scanStorage(this) }
@@ -850,9 +861,11 @@ class MainActivity : Activity() {
                         }
                         .start()
                 }
-                refreshLibrary(animate = false)
                 result.onSuccess { count ->
-                    if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s).", Toast.LENGTH_LONG).show()
+                    if (count > 0) {
+                        refreshLibrary(animate = false)
+                        Toast.makeText(this, "$count publicação(ões) encontrada(s).", Toast.LENGTH_LONG).show()
+                    }
                 }.onFailure { error ->
                     Toast.makeText(this, error.message ?: "Não foi possível pesquisar o armazenamento.", Toast.LENGTH_LONG).show()
                 }
@@ -910,6 +923,14 @@ class MainActivity : Activity() {
 
     private fun showImportProgress(progress: ImportProgress) {
         if (!::importStatus.isInitialized) return
+        importStatus.setPadding(dp(14), dp(9), dp(16), dp(9))
+        importStatus.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(24).toFloat()
+            setColor(Color.argb(248, Color.red(surface), Color.green(surface), Color.blue(surface)))
+            setStroke(dp(1), dividerColor)
+        }
+        importStatusText.visibility = View.VISIBLE
         importStatus.visibility = View.VISIBLE
         importStatusText.text = if (progress.pagesProcessed > 0) {
             "${progress.message} • ${progress.pagesProcessed} páginas encontradas"
@@ -974,6 +995,7 @@ class MainActivity : Activity() {
     private fun dp(value: Int) = VelmoraUi.dp(this, value)
 
     companion object {
+        private const val STORAGE_SCAN_INTERVAL_MS = 5 * 60 * 1000L
         private const val REQUEST_IMPORT = 4102
         private const val REQUEST_STORAGE = 4103
     }
