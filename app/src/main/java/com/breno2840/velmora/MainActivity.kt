@@ -366,6 +366,9 @@ class MainActivity : Activity() {
     private fun progressPercent(item: MangaItem): Int {
         if (item.read) return 100
         if (!item.hasProgress) return 0
+        if (item.contentType == "epub" && item.progression > 0.0) {
+            return (item.progression * 100.0).toInt().coerceIn(0, 100)
+        }
         val total = totalUnits(item)
         if (total <= 0) return 0
         return (((item.lastPage + 1) * 100f) / total).toInt().coerceIn(0, 100)
@@ -381,6 +384,7 @@ class MainActivity : Activity() {
                 .append(':').append(item.lastPage).append(':').append(item.hasProgress)
                 .append(':').append(item.favorite).append(':').append(item.read)
                 .append(':').append(item.contentCount)
+                .append(':').append(item.progression)
         }
     }
 
