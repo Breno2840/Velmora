@@ -1,3 +1,10 @@
+## Melhorias na biblioteca
+
+- Indicador da busca automática reduzido a um pequeno ponto discreto, sem texto ou cartão flutuante.
+- Busca automática limitada a uma execução a cada cinco minutos durante o uso, mantendo a atualização manual disponível.
+- Retorno à biblioteca não recria capas e linhas quando os dados não mudaram, evitando piscadas ao voltar de outra tela ou quando a busca termina.
+- A lista só é reconstruída após a busca quando novos títulos forem encontrados.
+
 ## Em desenvolvimento — Leitor de quadrinhos sem page curl
 
 - Removido temporariamente o renderizador de virada 3D/OpenGL do leitor CBR/CBZ.
