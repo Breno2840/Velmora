@@ -29,7 +29,7 @@ data class MangaItem(
     val contentCount: Int = 0,
     val favorite: Boolean = false,
     val read: Boolean = false,
-    val progression: Double = 0.0
+    val progression: Double? = null
 )
 
 data class ImportProgress(val message: String, val pagesProcessed: Int = 0)
@@ -69,7 +69,7 @@ object MangaLibraryStore {
                     contentCount = item.optInt("contentCount", if (contentType == "epub") 0 else pagePaths.size),
                     favorite = item.optBoolean("favorite", false),
                     read = item.optBoolean("read", false),
-                    progression = item.optDouble("progression", 0.0).coerceIn(0.0, 1.0)
+                    progression = if (item.has("progression")) item.optDouble("progression", 0.0).coerceIn(0.0, 1.0) else null
                 )
             }
         }.getOrDefault(emptyList())
