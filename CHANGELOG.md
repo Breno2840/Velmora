@@ -1,3 +1,4 @@
+- A estante agora recarrega o progresso salvo sempre que o usuário retorna de um leitor, sem depender da comparação com uma chave de renderização em cache.
 ## Ajustes visuais do leitor
 
 - Indicador da busca automática agora é somente um ponto, sem fundo ou contorno oval.
