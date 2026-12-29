@@ -1,5 +1,7 @@
 ## Melhorias na biblioteca
 
+- Atualização do progresso de leitura revalidada após o retorno do leitor, aguardando a persistência final da posição do EPUB antes de comparar os dados da estante.
+
 - Indicador da busca automática reduzido a um pequeno ponto discreto, sem texto ou cartão flutuante.
 - Busca automática limitada a uma execução a cada cinco minutos durante o uso, mantendo a atualização manual disponível.
 - Retorno à biblioteca não recria capas e linhas quando os dados não mudaram, evitando piscadas ao voltar de outra tela ou quando a busca termina.
