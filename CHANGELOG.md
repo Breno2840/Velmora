@@ -1,3 +1,10 @@
+## Correção do progresso da leitura e da sincronização da biblioteca
+
+- EPUB agora grava a progressão global real informada pelo Readium a cada atualização do localizador, mantendo o capítulo separado para retomar a leitura no ponto correto.
+- A porcentagem exibida na estante passa a refletir a posição dentro do capítulo, e não apenas a troca de capítulo.
+- Atualizações de progresso e a mesclagem final da varredura agora usam o mesmo bloqueio de sincronização.
+- A varredura mescla apenas publicações recém-descobertas à biblioteca mais recente, preservando progresso, favoritos e estado de leitura que tenham sido alterados enquanto ela estava em andamento.
+
 - A estante agora recarrega o progresso salvo sempre que o usuário retorna de um leitor, sem depender da comparação com uma chave de renderização em cache.
 ## Ajustes visuais do leitor
 
