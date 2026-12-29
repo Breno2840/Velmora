@@ -788,9 +788,15 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::library.isInitialized && libraryRenderKey() != lastRenderedLibraryKey) {
-            refreshLibrary(animate = false)
-        }
+        // EPUB may persist its final Readium locator during the reader's pause transition.
+        // Recheck after that save settles, without rebuilding the shelf when nothing changed.
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed && ::library.isInitialized &&
+                libraryRenderKey() != lastRenderedLibraryKey
+            ) {
+                refreshLibrary(animate = false)
+            }
+        }, 250L)
         if (pendingUpdateApk != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.canRequestPackageInstalls()
         ) {
