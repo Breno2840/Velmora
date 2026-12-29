@@ -930,6 +930,10 @@ class MainActivity : Activity() {
     private fun showImportProgress(progress: ImportProgress) {
         if (!::importStatus.isInitialized) return
         importStatus.setPadding(dp(14), dp(9), dp(16), dp(9))
+        importStatus.layoutParams = (importStatus.layoutParams as FrameLayout.LayoutParams).apply {
+            width = -2
+            height = -2
+        }
         importStatus.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(24).toFloat()
