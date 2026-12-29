@@ -503,7 +503,14 @@ class EpubReaderActivity : FragmentActivity() {
                                         if (::bookmarkBtn.isInitialized) {
                                             bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
                                         }
-                                        MangaLibraryStore.updateProgress(this@EpubReaderActivity, bookId, chapter)
+                                    }
+                                    chapterIndexFor(locator)?.let { index ->
+                                        MangaLibraryStore.updateEpubProgress(
+                                            this@EpubReaderActivity,
+                                            bookId,
+                                            index,
+                                            readingProgression(locator, index)
+                                        )
                                     }
                                 }
                                 updateCounter()
@@ -620,7 +627,9 @@ class EpubReaderActivity : FragmentActivity() {
         if (!::bookId.isInitialized) return
         currentLocator?.let { locator ->
             prefs.edit().putString("readium_locator", locator.toJSON().toString()).apply()
-            chapterIndexFor(locator)?.let { index -> MangaLibraryStore.updateProgress(this, bookId, index) }
+            chapterIndexFor(locator)?.let { index ->
+                MangaLibraryStore.updateEpubProgress(this, bookId, index, readingProgression(locator, index))
+            }
         } ?: prefs.edit().putInt("page_$chapter", 0).apply()
     }
 
@@ -822,17 +831,27 @@ class EpubReaderActivity : FragmentActivity() {
         )
     }
 
+    private fun readingProgression(locator: Locator, chapterIndex: Int): Double {
+        val chapterCount = publication.chapters.size.coerceAtLeast(1)
+        val localProgression = (locator.locations.progression ?: 0.0).coerceIn(0.0, 1.0)
+        val reportedProgression = locator.locations.totalProgression
+        val calculatedProgression = reportedProgression ?: (
+            (chapterIndex + localProgression) / chapterCount.toDouble()
+        )
+        // Match the reader counter's end-of-book handling for the final spread.
+        val isAtEnd = chapterIndex >= publication.chapters.lastIndex &&
+            (reportedProgression ?: localProgression) >= 0.98
+        return (if (isAtEnd) 1.0 else calculatedProgression).coerceIn(0.0, 1.0)
+    }
+
     private fun updateCounter() {
         if (!::counter.isInitialized || !::publication.isInitialized || publication.chapters.isEmpty()) return
 
         val locator = currentLocator
-        val progression = (locator?.locations?.totalProgression
-            ?: locator?.locations?.progression
-            ?: 0.0).coerceIn(0.0, 1.0)
-        // Readium reports the locator at the start of the final spread; treat the
-        // last part of the final chapter as complete so the reader can reach 100%.
-        val isAtEnd = chapter >= publication.chapters.lastIndex && progression >= 0.98
-        val displayProgression = if (isAtEnd) 1.0 else progression
+        val progression = locator?.let { current ->
+            chapterIndexFor(current)?.let { index -> readingProgression(current, index) }
+        } ?: 0.0
+        val displayProgression = progression
         val percent = Math.round((displayProgression * 100).toFloat()).coerceIn(0, 100)
         if (::seekBar.isInitialized) {
             seekBar.progress = (displayProgression * seekBar.max).toInt().coerceIn(0, seekBar.max)
