@@ -1,3 +1,11 @@
+## Em desenvolvimento — Leitor de quadrinhos sem page curl
+
+- Removido temporariamente o renderizador de virada 3D/OpenGL do leitor CBR/CBZ.
+- As páginas voltam a ser exibidas diretamente na ImageView, sem malha de dobra, texturas OpenGL ou sombras do efeito.
+- Mantidos os gestos de deslize, toques laterais, navegação por botões, direção LTR/RTL, ajuste de página, progresso e indicador.
+- Removida das configurações a opção de animação, pois a troca de página está temporariamente no modo normal/instantâneo.
+- O leitor EPUB permanece com as transições animadas nativas do Readium; a versão 3.2.0 não expõe ajuste público de duração ou easing.
+
 ## Em desenvolvimento — Indicador discreto da busca automática
 
 - Transformado o aviso de busca em uma pequena pílula flutuante, com indicador circular e animação suave.
