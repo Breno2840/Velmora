@@ -504,14 +504,12 @@ class EpubReaderActivity : FragmentActivity() {
                                             bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
                                         }
                                     }
-                                    chapterIndexFor(locator)?.let { index ->
-                                        MangaLibraryStore.updateEpubProgress(
-                                            this@EpubReaderActivity,
-                                            bookId,
-                                            index,
-                                            readingProgression(locator, index)
-                                        )
-                                    }
+                                    MangaLibraryStore.updateEpubProgress(
+                                        this@EpubReaderActivity,
+                                        bookId,
+                                        index,
+                                        readingProgression(locator, index)
+                                    )
                                 }
                                 updateCounter()
                             }
