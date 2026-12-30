@@ -497,20 +497,19 @@ class EpubReaderActivity : FragmentActivity() {
                             nav.currentLocator.collect { locator ->
                                 currentLocator = locator
                                 prefs.edit().putString("readium_locator", locator.toJSON().toString()).apply()
-                                chapterIndexFor(locator)?.let { index ->
-                                    if (chapter != index) {
-                                        chapter = index
-                                        if (::bookmarkBtn.isInitialized) {
-                                            bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
-                                        }
+                                val resolvedIndex = chapterIndexFor(locator) ?: chapter
+                                if (chapter != resolvedIndex) {
+                                    chapter = resolvedIndex
+                                    if (::bookmarkBtn.isInitialized) {
+                                        bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
                                     }
-                                    MangaLibraryStore.updateEpubProgress(
-                                        this@EpubReaderActivity,
-                                        bookId,
-                                        index,
-                                        readingProgression(locator, index)
-                                    )
                                 }
+                                MangaLibraryStore.updateEpubProgress(
+                                    this@EpubReaderActivity,
+                                    bookId,
+                                    resolvedIndex,
+                                    readingProgression(locator, resolvedIndex)
+                                )
                                 updateCounter()
                             }
                         }
@@ -607,11 +606,21 @@ class EpubReaderActivity : FragmentActivity() {
     }
 
     private fun chapterIndexFor(locator: Locator): Int? {
-        val href = android.net.Uri.decode(locator.href.toString().substringBefore('#')).trimStart('/')
-        return publication.chapters.indexOfFirst { chapter ->
+        val rawHref = android.net.Uri.decode(
+            locator.href.toString().substringBefore('#').substringBefore('?')
+        ).trimStart('/')
+        val exactMatch = publication.chapters.indexOfFirst { chapter ->
             val relative = chapter.file.relativeTo(contentDirectory).invariantSeparatorsPath
-            href == relative || href.endsWith("/$relative")
-        }.takeIf { it >= 0 }
+            rawHref == relative || rawHref.endsWith("/$relative") || relative.endsWith("/$rawHref")
+        }
+        if (exactMatch >= 0) return exactMatch
+        val hrefName = rawHref.substringAfterLast('/')
+        if (hrefName.isNotEmpty()) {
+            return publication.chapters.indexOfFirst { chapter ->
+                chapter.file.name.equals(hrefName, ignoreCase = true)
+            }.takeIf { it >= 0 }
+        }
+        return null
     }
 
     @OptIn(ExperimentalReadiumApi::class)
@@ -625,9 +634,8 @@ class EpubReaderActivity : FragmentActivity() {
         if (!::bookId.isInitialized) return
         currentLocator?.let { locator ->
             prefs.edit().putString("readium_locator", locator.toJSON().toString()).apply()
-            chapterIndexFor(locator)?.let { index ->
-                MangaLibraryStore.updateEpubProgress(this, bookId, index, readingProgression(locator, index))
-            }
+            val index = chapterIndexFor(locator) ?: chapter
+            MangaLibraryStore.updateEpubProgress(this, bookId, index, readingProgression(locator, index))
         } ?: prefs.edit().putInt("page_$chapter", 0).apply()
     }
 
@@ -847,7 +855,8 @@ class EpubReaderActivity : FragmentActivity() {
 
         val locator = currentLocator
         val progression = locator?.let { current ->
-            chapterIndexFor(current)?.let { index -> readingProgression(current, index) }
+            val index = chapterIndexFor(current) ?: chapter
+            readingProgression(current, index)
         } ?: 0.0
         val displayProgression = progression
         val percent = Math.round((displayProgression * 100).toFloat()).coerceIn(0, 100)
