@@ -22,6 +22,7 @@ class ReadingStatsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VelmoraUi.configure(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = VelmoraUi.Background
         window.navigationBarColor = VelmoraUi.Background
@@ -101,9 +102,9 @@ class ReadingStatsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(14), 0, dp(26))
         }
-        stats.addView(statCard("PUBLICAÇÕES", MangaLibraryStore.all(this).size.toString()), statsParams(0))
-        stats.addView(statCard("SESSÕES", sessions.toString()), statsParams(1))
-        stats.addView(statCard("CONQUISTAS", "$unlocked/${achievements.size}"), statsParams(2))
+        stats.addView(statCard("PUBLICAÇÕES", MangaLibraryStore.all(this).size.toString(), VelmoraUi.Secondary), statsParams(0))
+        stats.addView(statCard("SESSÕES", sessions.toString(), VelmoraUi.Tertiary), statsParams(1))
+        stats.addView(statCard("CONQUISTAS", "$unlocked/${achievements.size}", VelmoraUi.Primary), statsParams(2))
         content.addView(stats)
 
         val achievementHeader = LinearLayout(this).apply {
@@ -146,14 +147,14 @@ class ReadingStatsActivity : Activity() {
         if (index < 2) rightMargin = dp(10)
     }
 
-    private fun statCard(label: String, value: String) = LinearLayout(this).apply {
+    private fun statCard(label: String, value: String, accent: Int) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(14), dp(15), dp(12), dp(15))
         background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Surface, 17)
         addView(VelmoraUi.text(this@ReadingStatsActivity, label, 8, VelmoraUi.Muted, true).apply {
             letterSpacing = 0.1f
         })
-        addView(VelmoraUi.text(this@ReadingStatsActivity, value, 23, VelmoraUi.Text, true).apply {
+        addView(VelmoraUi.text(this@ReadingStatsActivity, value, 23, accent, true).apply {
             setPadding(0, dp(8), 0, 0)
         })
     }
