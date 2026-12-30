@@ -397,3 +397,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Reorganizados cabeçalho, identidade do aplicativo e navegação inferior.
 - Preservado o modo de lombadas em uma lista vertical própria.
 - Mantidos os formatos, importação, leitura offline, progresso e arquivos originais.
+
+## Ajustes da interface experimental — 30/12/2026
+- Substituídos os símbolos provisórios da navegação inferior pelos mesmos ícones vetoriais da branch principal.
+- Restaurados os controles "Aa" (fonte/aparência) e sol (tema) na pílula superior do leitor EPUB; o marcador também fica visível nessa barra.
