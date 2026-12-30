@@ -208,18 +208,18 @@ class EpubReaderActivity : FragmentActivity() {
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(16), dp(5), dp(16), dp(5))
         }
         titleView = TextView(this).apply {
             text = item.title
-            textSize = 15f
+            textSize = 14f
             typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
         }
         titleView.setOnClickListener { showMoreMenu(titleView) }
-        topBar.addView(titleView, LinearLayout.LayoutParams(-1, dp(44)))
+        topBar.addView(titleView, LinearLayout.LayoutParams(-1, dp(36)))
         bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
             toggleBookmark(chapter)
         }
@@ -282,7 +282,7 @@ class EpubReaderActivity : FragmentActivity() {
         val pillWidthDp = minOf(
             (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
             360
-        ).coerceAtLeast(260)
+        ).coerceAtLeast(240)
         rootLayout.addView(bottomPanel, FrameLayout.LayoutParams(
             dp(pillWidthDp),
             FrameLayout.LayoutParams.WRAP_CONTENT,
