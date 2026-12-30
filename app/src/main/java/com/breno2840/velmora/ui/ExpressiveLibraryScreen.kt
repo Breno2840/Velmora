@@ -5,6 +5,7 @@ import androidx.compose.animation.animateContentSize
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.produceState
@@ -41,6 +42,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -183,19 +185,19 @@ fun ExpressiveLibraryScreen(
                 NavigationBarItem(
                     selected = true,
                     onClick = {},
-                    icon = { Text("▤", style = MaterialTheme.typography.titleLarge) },
+                    icon = { Icon(painter = painterResource(com.breno2840.velmora.R.drawable.ic_nav_library), contentDescription = null) },
                     label = { Text("Biblioteca") }
                 )
                 NavigationBarItem(
                     selected = false,
                     onClick = onStatistics,
-                    icon = { Text("◷", style = MaterialTheme.typography.titleLarge) },
+                    icon = { Icon(painter = painterResource(com.breno2840.velmora.R.drawable.ic_nav_statistics), contentDescription = null) },
                     label = { Text("Estatísticas") }
                 )
                 NavigationBarItem(
                     selected = false,
                     onClick = onSettings,
-                    icon = { Text("⚙", style = MaterialTheme.typography.titleLarge) },
+                    icon = { Icon(painter = painterResource(com.breno2840.velmora.R.drawable.ic_nav_settings), contentDescription = null) },
                     label = { Text("Ajustes") }
                 )
             }
