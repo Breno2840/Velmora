@@ -167,33 +167,6 @@ class EpubReaderActivity : FragmentActivity() {
     private var lineHeight = 1.72f
     private var pageLayoutReady = false
     private var keepScreenOn = false
-    private var pinchGestureActive = false
-    private var pinchScaleAccumulator = 1f
-    private val epubScaleDetector by lazy {
-        android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
-                pinchScaleAccumulator *= detector.scaleFactor
-                if (pinchScaleAccumulator >= 1.12f && fontSize < 32) {
-                    fontSize = (fontSize + 1).coerceAtMost(32)
-                    prefs.edit().putInt("font_size", fontSize).apply()
-                    globalPrefs.edit().putInt(ReaderSettings.EPUB_FONT_SIZE, fontSize).apply()
-                    pinchScaleAccumulator = 1f
-                    applyReadingStyle()
-                } else if (pinchScaleAccumulator <= 0.89f && fontSize > 12) {
-                    fontSize = (fontSize - 1).coerceAtLeast(12)
-                    prefs.edit().putInt("font_size", fontSize).apply()
-                    globalPrefs.edit().putInt(ReaderSettings.EPUB_FONT_SIZE, fontSize).apply()
-                    pinchScaleAccumulator = 1f
-                    applyReadingStyle()
-                }
-                return true
-            }
-
-            override fun onScaleEnd(detector: android.view.ScaleGestureDetector) {
-                pinchScaleAccumulator = 1f
-            }
-        })
-    }
     private val prefs by lazy { getSharedPreferences("velmora_epub_$bookId", MODE_PRIVATE) }
     private val globalPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
@@ -357,24 +330,6 @@ class EpubReaderActivity : FragmentActivity() {
         enterImmersiveMode()
         applyReadingStyle()
         openReadium(item)
-    }
-
-    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
-        if (event.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN) {
-            pinchGestureActive = true
-            pinchScaleAccumulator = 1f
-        }
-        if (event.pointerCount > 1 || pinchGestureActive) {
-            epubScaleDetector.onTouchEvent(event)
-            if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
-            ) {
-                pinchGestureActive = false
-                pinchScaleAccumulator = 1f
-            }
-            return true
-        }
-        return super.dispatchTouchEvent(event)
     }
 
     private fun setReaderChromeVisible(visible: Boolean) {
