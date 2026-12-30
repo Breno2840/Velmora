@@ -48,15 +48,15 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val bg = VelmoraUi.Background
-    private val surface = VelmoraUi.Surface
-    private val navBar = VelmoraUi.NavBar
-    private val primary = VelmoraUi.Primary
-    private val onPrimary = VelmoraUi.OnPrimary
-    private val muted = VelmoraUi.Muted
-    private val textColor = VelmoraUi.Text
-    private val dividerColor = VelmoraUi.Border
-    private val trackColor = VelmoraUi.Track
+    private val bg get() = VelmoraUi.Background
+    private val surface get() = VelmoraUi.Surface
+    private val navBar get() = VelmoraUi.NavBar
+    private val primary get() = VelmoraUi.Primary
+    private val onPrimary get() = VelmoraUi.OnPrimary
+    private val muted get() = VelmoraUi.Muted
+    private val textColor get() = VelmoraUi.Text
+    private val dividerColor get() = VelmoraUi.Border
+    private val trackColor get() = VelmoraUi.Track
 
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var library: LinearLayout
@@ -91,6 +91,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VelmoraUi.configure(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = bg
         window.navigationBarColor = navBar
@@ -264,10 +265,17 @@ class MainActivity : Activity() {
         tabsRow.removeAllViews()
         FilterTab.values().forEach { tab ->
             val selected = tab == activeTab
-            val tabView = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(12), dp(10), dp(12), 0)
+            val chip = VelmoraUi.text(
+                this,
+                tab.label,
+                13,
+                if (selected) onPrimary else muted,
+                bold = selected
+            ).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(17), dp(11), dp(17), dp(11))
+                background = if (selected) VelmoraUi.pill(this@MainActivity, primary)
+                    else VelmoraUi.pill(this@MainActivity, surface)
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -275,27 +283,13 @@ class MainActivity : Activity() {
                         activeTab = tab
                         buildTabs()
                         refreshLibrary(animate = true)
+                        VelmoraUi.animatePress(this)
                     }
                 }
             }
-            tabView.addView(
-                VelmoraUi.text(
-                    this,
-                    tab.label,
-                    14,
-                    if (selected) primary else muted,
-                    bold = selected
-                ).apply {
-                    setPadding(0, 0, 0, dp(10))
-                }
-            )
-            tabView.addView(
-                View(this).apply {
-                    background = if (selected) rounded(primary, dp(2)) else null
-                },
-                LinearLayout.LayoutParams(-1, dp(3))
-            )
-            tabsRow.addView(tabView)
+            tabsRow.addView(chip, LinearLayout.LayoutParams(-2, dp(42)).apply {
+                rightMargin = dp(8)
+            })
         }
     }
 
@@ -798,6 +792,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (VelmoraUi.paletteChanged) {
+            VelmoraUi.paletteChanged = false
+            recreate()
+            return
+        }
         // Always reload the shelf after returning from a reader. The reader persists
         // progress independently, so relying on a cached render-key comparison can leave
         // every visible book showing stale progress.
