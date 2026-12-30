@@ -1,6 +1,12 @@
 package com.breno2840.velmora
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.breno2840.velmora.ui.ExpressiveStatsScreen
+import com.breno2840.velmora.ui.VelmoraExpressiveTheme
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
@@ -17,24 +23,47 @@ import com.breno2840.velmora.data.MangaLibraryStore
 import com.breno2840.velmora.data.ReadingTracker
 import com.breno2840.velmora.ui.VelmoraUi
 
-class ReadingStatsActivity : Activity() {
+class ReadingStatsActivity : ComponentActivity() {
     private lateinit var content: LinearLayout
+    private var totalTimeText by mutableStateOf("0 min")
+    private var publicationCount by mutableStateOf(0)
+    private var sessionCount by mutableStateOf(0)
+    private var pageCount by mutableStateOf(0)
+    private var composeAchievements by mutableStateOf<List<Achievement>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         VelmoraUi.configure(this)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = VelmoraUi.Background
         window.navigationBarColor = VelmoraUi.Background
-        setContentView(buildScreen())
-        refresh()
+        setContent {
+            VelmoraExpressiveTheme {
+                ExpressiveStatsScreen(
+                    totalTime = totalTimeText,
+                    publications = publicationCount,
+                    sessions = sessionCount,
+                    pages = pageCount,
+                    achievements = composeAchievements,
+                    onBack = { finish() }
+                )
+            }
+        }
+        refreshComposeStats()
     }
 
     override fun onResume() {
         super.onResume()
-        if (::content.isInitialized) refresh()
+        refreshComposeStats()
     }
 
+    private fun refreshComposeStats() {
+        totalTimeText = ReadingTracker.formatDuration(ReadingTracker.totalTime(this))
+        publicationCount = MangaLibraryStore.all(this).size
+        sessionCount = ReadingTracker.totalSessions(this)
+        pageCount = ReadingTracker.totalPages(this)
+        composeAchievements = AchievementStore.all(this)
+    }
     private fun buildScreen(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
