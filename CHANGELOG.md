@@ -1,3 +1,7 @@
+## 30/12/2026 — Biblioteca sem cintilação
+- Removida a animação de entrada em sequência ao abrir o app, evitando que todas as capas pisquem.
+- A biblioteca agora preserva as linhas já exibidas e ignora atualizações quando a lista visível não mudou.
+
 ## 30/12/2026 — Menu da tela inicial
 - Removida a opção duplicada “Ajustes” do menu de três pontos; as configurações continuam acessíveis pelo botão dedicado na navegação inferior.
 
