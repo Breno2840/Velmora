@@ -163,7 +163,7 @@ class ReaderActivity : Activity() {
             setPadding(dp(16), dp(5), dp(12), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(0xD91D201E.toInt())
-                cornerRadius = dp(28).toFloat()
+                cornerRadius = dp(32).toFloat()
                 setStroke(dp(1), 0x44343936)
             }
             elevation = dp(8).toFloat()
