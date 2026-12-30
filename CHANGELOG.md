@@ -1,3 +1,13 @@
+## Leitor de quadrinhos — interface minimalista e zoom por gesto
+
+- Removidos o botão de engrenagem, o botão de voltar e as setas de navegação da interface durante a leitura.
+- O topo agora é uma única pílula flutuante com título e posição; tocar no contador permite ir diretamente a uma página.
+- As configurações continuam acessíveis ao manter o título pressionado, sem adicionar ícones permanentes à tela.
+- O rodapé foi reduzido a uma pílula fina com apenas a posição deslizável da leitura.
+- Toques simples mostram ou ocultam os controles; deslizar horizontalmente continua avançando ou voltando páginas.
+- Adicionado zoom por pinça com limite de 2,25× e arraste para percorrer a imagem ampliada. Não há botões de zoom.
+- A imagem retorna ao enquadramento ajustado ao trocar de página, evitando manter um recorte inesperado.
+
 ## Correção do progresso da leitura e da sincronização da biblioteca
 
 - EPUB agora grava a progressão global real informada pelo Readium a cada atualização do localizador, mantendo o capítulo separado para retomar a leitura no ponto correto.
