@@ -57,6 +57,7 @@ class SettingsActivity : ComponentActivity() {
                         getSharedPreferences("velmora_ui", MODE_PRIVATE).edit().putBoolean("dynamic_colors", enabled).apply()
                         dynamicColors = enabled
                         VelmoraUi.configure(this)
+                        VelmoraUi.paletteChanged = true
                         recreate()
                     },
                     onBookAnimation = { enabled ->
