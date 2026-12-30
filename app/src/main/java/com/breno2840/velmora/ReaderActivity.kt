@@ -147,7 +147,7 @@ class ReaderActivity : Activity() {
                         kotlin.math.abs(dx) >= threshold &&
                         kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
                         if (dx < 0) nextPage() else previousPage()
-                    } else if (currentScale <= 1.01f && !touchMoved) {
+                    } else if (!touchMoved) {
                         toggleBars()
                     }
                     true
@@ -176,11 +176,8 @@ class ReaderActivity : Activity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
             typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
-            contentDescription = "Título da publicação. Toque e segure para abrir as configurações."
-            setOnLongClickListener {
-                showReaderSettings()
-                true
-            }
+            contentDescription = "Título da publicação. Toque para abrir as configurações."
+            setOnClickListener { showReaderSettings() }
         }
         pageCounter = TextView(this).apply {
             setTextColor(0xFFE2D8CA.toInt())
@@ -260,7 +257,7 @@ class ReaderActivity : Activity() {
     }
 
     private fun renderPage() {
-        val bitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 2200)
+        val bitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 1800)
         image.setImageBitmap(bitmap)
         image.post { resetZoom() }
         updatePageCounter()
