@@ -1,3 +1,14 @@
+# Changelog
+
+## Experimental · Material 3 Expressive
+
+- Introduced a shared expressive tonal palette with Android 12+ wallpaper-based dynamic colors and a fallback palette for older versions.
+- Added a setting to enable or disable dynamic colors.
+- Updated library filters and selected bottom navigation to use expressive pill shapes.
+- Applied the shared palette to the splash, settings, statistics, and About screens.
+- Kept reader paper colors independent from app chrome and left EPUB/comics reading interactions unchanged.
+- Added the experimental branch to Android CI workflow triggers.
+
 ## 30/12/2026 — Biblioteca sem cintilação
 - Removida a animação de entrada em sequência ao abrir o app, evitando que todas as capas pisquem.
 - A biblioteca agora preserva as linhas já exibidas e ignora atualizações quando a lista visível não mudou.
