@@ -167,6 +167,33 @@ class EpubReaderActivity : FragmentActivity() {
     private var lineHeight = 1.72f
     private var pageLayoutReady = false
     private var keepScreenOn = false
+    private var pinchGestureActive = false
+    private var pinchScaleAccumulator = 1f
+    private val epubScaleDetector by lazy {
+        android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                pinchScaleAccumulator *= detector.scaleFactor
+                if (pinchScaleAccumulator >= 1.12f && fontSize < 32) {
+                    fontSize = (fontSize + 1).coerceAtMost(32)
+                    prefs.edit().putInt("font_size", fontSize).apply()
+                    globalPrefs.edit().putInt(ReaderSettings.EPUB_FONT_SIZE, fontSize).apply()
+                    pinchScaleAccumulator = 1f
+                    applyReadingStyle()
+                } else if (pinchScaleAccumulator <= 0.89f && fontSize > 12) {
+                    fontSize = (fontSize - 1).coerceAtLeast(12)
+                    prefs.edit().putInt("font_size", fontSize).apply()
+                    globalPrefs.edit().putInt(ReaderSettings.EPUB_FONT_SIZE, fontSize).apply()
+                    pinchScaleAccumulator = 1f
+                    applyReadingStyle()
+                }
+                return true
+            }
+
+            override fun onScaleEnd(detector: android.view.ScaleGestureDetector) {
+                pinchScaleAccumulator = 1f
+            }
+        })
+    }
     private val prefs by lazy { getSharedPreferences("velmora_epub_$bookId", MODE_PRIVATE) }
     private val globalPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
 
@@ -217,9 +244,26 @@ class EpubReaderActivity : FragmentActivity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
+            setOnClickListener { showMoreMenu(this) }
         }
-        titleView.setOnClickListener { showMoreMenu(titleView) }
-        topBar.addView(titleView, LinearLayout.LayoutParams(-1, dp(36)))
+        topBar.addView(titleView, LinearLayout.LayoutParams(0, dp(36), 1f))
+        val fontAction = action("Aa", 16) { showAppearance() }.apply {
+            setTextColor(Color.WHITE)
+            contentDescription = "Fonte e aparência"
+            minWidth = dp(36)
+        }
+        val themeAction = action("☼", 21) {
+            theme = (theme + 1) % 3
+            prefs.edit().putInt("theme", theme).apply()
+            globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
+            applyReadingStyle()
+        }.apply {
+            setTextColor(Color.WHITE)
+            contentDescription = "Mudar aparência do livro"
+            minWidth = dp(36)
+        }
+        topBar.addView(fontAction, LinearLayout.LayoutParams(dp(38), dp(36)))
+        topBar.addView(themeAction, LinearLayout.LayoutParams(dp(38), dp(36)))
         bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
             toggleBookmark(chapter)
         }
@@ -315,6 +359,24 @@ class EpubReaderActivity : FragmentActivity() {
         openReadium(item)
     }
 
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN) {
+            pinchGestureActive = true
+            pinchScaleAccumulator = 1f
+        }
+        if (event.pointerCount > 1 || pinchGestureActive) {
+            epubScaleDetector.onTouchEvent(event)
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+            ) {
+                pinchGestureActive = false
+                pinchScaleAccumulator = 1f
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     private fun setReaderChromeVisible(visible: Boolean) {
         if (!::topBar.isInitialized || !::bottomPanel.isInitialized || !::bottomDivider.isInitialized) return
         readerChromeVisible = visible
@@ -370,7 +432,7 @@ class EpubReaderActivity : FragmentActivity() {
         if (::rootLayout.isInitialized) {
             rootLayout.setBackgroundColor(bgColor)
             topBar.background = readerPanel().apply {
-                setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())
+                setColor(if (isDark) 0xFF1D1D1D.toInt() else 0xFFF8F3E8.toInt())
                 setStroke(dp(1), if (isDark) 0x55FFFFFF.toInt() else 0x55877B68)
             }
             bottomDivider.setBackgroundColor(dividerColor)
@@ -381,7 +443,7 @@ class EpubReaderActivity : FragmentActivity() {
             seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
             seekBar.progressBackgroundTintList = ColorStateList.valueOf(trackColor)
             bottomPanel.background = readerPanel().apply {
-                setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())
+                setColor(if (isDark) 0xFF1D1D1D.toInt() else 0xFFF8F3E8.toInt())
                 setStroke(dp(1), if (isDark) 0x55FFFFFF else 0x55877B68)
             }
             WindowCompat.getInsetsController(window, window.decorView).apply {
