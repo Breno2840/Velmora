@@ -1,7 +1,6 @@
 package com.breno2840.velmora
 
 import android.Manifest
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.ProgressDialog
 import android.content.Intent
@@ -31,6 +30,15 @@ import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.breno2840.velmora.ui.ExpressiveLibraryScreen
+import com.breno2840.velmora.ui.VelmoraExpressiveTheme
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -47,7 +55,7 @@ import com.breno2840.velmora.ui.VelmoraUi
 import java.io.File
 import java.util.concurrent.Executors
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private val bg get() = VelmoraUi.Background
     private val surface get() = VelmoraUi.Surface
     private val navBar get() = VelmoraUi.NavBar
@@ -88,16 +96,49 @@ class MainActivity : Activity() {
     private var sortMode = SortMode.RECENT
     private var searchQuery = ""
     private var scanInProgress = false
+    private var composeBooks by mutableStateOf<List<MangaItem>>(emptyList())
+    private var composeScanning by mutableStateOf(false)
+    private var composeImportMessage by mutableStateOf<String?>(null)
+    private lateinit var composeImportLauncher: ActivityResultLauncher<Array<String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         VelmoraUi.configure(this)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        composeImportLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) importWithCompose(uris)
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = bg
         window.navigationBarColor = navBar
-        setContentView(buildHome())
-        // Render the existing library immediately; avoid flashing every cover on launch.
-        refreshLibrary(animate = false)
+        composeBooks = MangaLibraryStore.all(this)
+        setContent {
+            VelmoraExpressiveTheme {
+                ExpressiveLibraryScreen(
+                    books = composeBooks,
+                    scanning = composeScanning,
+                    importMessage = composeImportMessage,
+                    onOpen = ::openReader,
+                    onImport = { composeImportLauncher.launch(arrayOf("*/*")) },
+                    onRefresh = { scanLibrary(force = true) },
+                    onCheckUpdates = { checkForUpdates(silent = false) },
+                    onFavorite = {
+                        MangaLibraryStore.toggleFavorite(this, it.id)
+                        refreshComposeBooks()
+                    },
+                    onReadState = {
+                        MangaLibraryStore.setRead(this, it.id, !it.read)
+                        refreshComposeBooks()
+                    },
+                    onDelete = {
+                        MangaLibraryStore.delete(this, it.id)
+                        refreshComposeBooks()
+                    },
+                    onDetails = ::showItemDetails,
+                    onStatistics = { startActivity(Intent(this, ReadingStatsActivity::class.java)) },
+                    onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
+                )
+            }
+        }
         window.decorView.postDelayed({ ensureStorageAccess() }, 700)
         window.decorView.postDelayed({ checkForUpdates(silent = true) }, 1800)
     }
@@ -796,22 +837,63 @@ class MainActivity : Activity() {
             recreate()
             return
         }
-        // Always reload the shelf after returning from a reader. The reader persists
-        // progress independently, so relying on a cached render-key comparison can leave
-        // every visible book showing stale progress.
         window.decorView.postDelayed({
-            if (!isFinishing && !isDestroyed && ::library.isInitialized) {
-                refreshLibrary(animate = false)
-            }
-        }, 350L)
+            if (!isFinishing && !isDestroyed) refreshComposeBooks()
+        }, 250L)
         if (pendingUpdateApk != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.canRequestPackageInstalls()
-        ) {
-            installOrRequestPermission()
-        }
-        if (hasStorageAccess() && !scanInProgress) runStorageScan()
+        ) installOrRequestPermission()
+        if (hasStorageAccess() && !scanInProgress) scanLibrary()
     }
 
+    private fun refreshComposeBooks() {
+        composeBooks = MangaLibraryStore.all(this)
+    }
+
+    private fun importWithCompose(uris: List<Uri>) {
+        composeImportMessage = "Preparando importação…"
+        executor.execute {
+            val result = runCatching {
+                MangaLibraryStore.`import`(this, uris) { progress ->
+                    runOnUiThread { if (!isFinishing) composeImportMessage = progress.message }
+                }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                composeImportMessage = null
+                result.onSuccess { item ->
+                    refreshComposeBooks()
+                    Toast.makeText(this, "${item.title} adicionado à biblioteca.", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    val message = if (error is DuplicateImportException) error.message else error.message ?: "Não foi possível importar os arquivos."
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun scanLibrary(force: Boolean = false) {
+        if (scanInProgress || !hasStorageAccess()) return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && lastStorageScanAt != 0L && now - lastStorageScanAt < STORAGE_SCAN_INTERVAL_MS) return
+        lastStorageScanAt = now
+        scanInProgress = true
+        composeScanning = true
+        executor.execute {
+            val result = runCatching { MangaLibraryStore.scanStorage(this) }
+            runOnUiThread {
+                scanInProgress = false
+                composeScanning = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                refreshComposeBooks()
+                result.onSuccess { count ->
+                    if (count > 0) Toast.makeText(this, "$count publicação(ões) encontrada(s).", Toast.LENGTH_LONG).show()
+                }.onFailure { error ->
+                    Toast.makeText(this, error.message ?: "Não foi possível pesquisar o armazenamento.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     private fun hasStorageAccess(): Boolean = if (Build.VERSION.SDK_INT >= 30) {
         Environment.isExternalStorageManager()
     } else {
@@ -820,7 +902,7 @@ class MainActivity : Activity() {
 
     private fun ensureStorageAccess(force: Boolean = false) {
         if (hasStorageAccess()) {
-            runStorageScan()
+            scanLibrary(force = force)
             return
         }
         if (Build.VERSION.SDK_INT >= 30) {
