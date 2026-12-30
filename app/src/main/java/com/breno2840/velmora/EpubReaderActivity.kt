@@ -219,6 +219,7 @@ class EpubReaderActivity : FragmentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setOnClickListener { showMoreMenu(this) }
         }
+        topBar.background = readerPanel()
         topBar.addView(titleView, LinearLayout.LayoutParams(0, dp(36), 1f))
         val fontAction = action("Aa", 16) { showAppearance() }.apply {
             setTextColor(Color.WHITE)
@@ -235,11 +236,16 @@ class EpubReaderActivity : FragmentActivity() {
             contentDescription = "Mudar aparência do livro"
             minWidth = dp(36)
         }
-        topBar.addView(fontAction, LinearLayout.LayoutParams(dp(38), dp(36)))
-        topBar.addView(themeAction, LinearLayout.LayoutParams(dp(38), dp(36)))
         bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
             toggleBookmark(chapter)
+        }.apply {
+            setTextColor(Color.WHITE)
+            contentDescription = "Marcador"
+            minWidth = dp(32)
         }
+        topBar.addView(fontAction, LinearLayout.LayoutParams(dp(38), dp(36)))
+        topBar.addView(themeAction, LinearLayout.LayoutParams(dp(38), dp(36)))
+        topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(34), dp(36)))
 
         val topPillWidth = minOf(
             (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
