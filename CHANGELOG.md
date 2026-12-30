@@ -2,10 +2,12 @@
 
 ## Experimental · Material 3 Expressive
 
-- Introduced a shared expressive tonal palette with Android 12+ wallpaper-based dynamic colors and a fallback palette for older versions.
+- Migrated the app's library, settings, statistics, About/licenses, and splash screens to native Jetpack Compose.
+- Adopted Material 3 Expressive theming, expressive motion, rounded shape tokens, and Android 12+ wallpaper-based dynamic colors with a fallback palette.
 - Added a setting to enable or disable dynamic colors.
-- Updated library filters and selected bottom navigation to use expressive pill shapes.
-- Applied the shared palette to the splash, settings, statistics, and About screens.
+- Rebuilt library filters, navigation, book cards, progress indicators, and empty states with Compose Material 3 components.
+- Kept actual EPUB and comic cover thumbnails, automatic storage scanning, search, filters, sorting, favorites, read state, manual import, and reader launch actions.
+- Migrated settings, statistics, achievements, About, licenses, and launch presentation to Compose.
 - Kept reader paper colors independent from app chrome and left EPUB/comics reading interactions unchanged.
 - Added the experimental branch to Android CI workflow triggers.
 
