@@ -265,7 +265,9 @@ class ReaderActivity : Activity() {
 
     private fun updatePageCounter() {
         val readingPosition = if (rtl) manga.pageFiles.size - page else page + 1
-        pageCounter.text = "$readingPosition / ${manga.pageFiles.size}"
+        val percent = if (manga.pageFiles.size <= 1) 100 else
+            ((readingPosition - 1) * 100f / (manga.pageFiles.size - 1)).toInt().coerceIn(0, 100)
+        pageCounter.text = "$readingPosition de ${manga.pageFiles.size}  •  $percent%"
     }
 
     private fun goToFirstPage() = navigateToDisplayIndex(0)
