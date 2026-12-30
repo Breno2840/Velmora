@@ -1,6 +1,13 @@
 package com.breno2840.velmora
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.breno2840.velmora.ui.ExpressiveAboutScreen
+import com.breno2840.velmora.ui.ExpressiveLicenseInfo
+import com.breno2840.velmora.ui.VelmoraExpressiveTheme
 import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -16,13 +23,15 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.breno2840.velmora.ui.VelmoraUi
 
-class AboutActivity : Activity() {
+class AboutActivity : ComponentActivity() {
     private val bg get() = VelmoraUi.Background
     private val surface get() = VelmoraUi.Surface
     private val accent get() = VelmoraUi.Primary
     private val mainText get() = VelmoraUi.Text
     private val muted get() = VelmoraUi.Muted
     private data class LicenseEntry(val name:String,val version:String,val license:String,val asset:String,val detail:String)
+    private var selectedLicenseTitle by mutableStateOf<String?>(null)
+    private var selectedLicenseText by mutableStateOf<String?>(null)
     private val entries=listOf(
         LicenseEntry("Material Components for Android","1.13.0","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Componentes visuais e elementos de interface."),
         LicenseEntry("AndroidX Core","1.15.0","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Compatibilidade e integração com recursos Android."),
@@ -35,10 +44,27 @@ class AboutActivity : Activity() {
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         VelmoraUi.configure(this)
-        WindowCompat.setDecorFitsSystemWindows(window,false)
+        WindowCompat.setDecorFitsSystemWindows(window,true)
         window.statusBarColor=bg
         window.navigationBarColor=bg
-        setContentView(screen())
+        setContent {
+            VelmoraExpressiveTheme {
+                ExpressiveAboutScreen(
+                    version = BuildConfig.VERSION_NAME,
+                    licenses = entries.map { ExpressiveLicenseInfo(it.name, it.version, it.license, it.asset, it.detail) },
+                    selectedLicenseTitle = selectedLicenseTitle,
+                    selectedLicenseText = selectedLicenseText,
+                    onOpenLicense = ::openLicense,
+                    onCloseLicense = { selectedLicenseTitle = null; selectedLicenseText = null },
+                    onBack = { finish() }
+                )
+            }
+        }
+    }
+    private fun openLicense(title: String, asset: String) {
+        selectedLicenseTitle = title
+        selectedLicenseText = runCatching { assets.open(asset).bufferedReader().use { it.readText() } }
+            .getOrElse { "Não foi possível abrir o texto desta licença." }
     }
     private fun screen():View{
         val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(bg)}
