@@ -25,6 +25,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VelmoraUi.configure(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = VelmoraUi.Background
         window.navigationBarColor = VelmoraUi.Background
@@ -81,10 +82,24 @@ class SettingsActivity : Activity() {
             setPadding(dp(13), 0, 0, 0)
         }
         themeInfo.addView(VelmoraUi.text(this, "Temas", 15, VelmoraUi.Text, true))
+        val dynamicEnabled = getSharedPreferences("velmora_ui", MODE_PRIVATE)
+            .getBoolean("dynamic_colors", true)
         themeInfo.addView(VelmoraUi.text(this,
-            "Personalização visual em breve.", 11, VelmoraUi.Muted
+            "Cores inspiradas no papel de parede do celular.", 11, VelmoraUi.Muted
         ).apply { setPadding(0, dp(5), 0, 0) })
         themeCard.addView(themeInfo, LinearLayout.LayoutParams(0, -2, 1f))
+        themeCard.addView(Switch(this).apply {
+            isChecked = dynamicEnabled
+            contentDescription = "Usar cores dinâmicas do sistema"
+            buttonTintList = ColorStateList.valueOf(VelmoraUi.Primary)
+            setOnCheckedChangeListener { _, checked ->
+                getSharedPreferences("velmora_ui", MODE_PRIVATE).edit()
+                    .putBoolean("dynamic_colors", checked).apply()
+                VelmoraUi.paletteChanged = true
+                VelmoraUi.configure(this@SettingsActivity)
+                recreate()
+            }
+        })
         body.addView(themeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         body.addView(VelmoraUi.section(this, "ANIMAÇÃO").apply {
