@@ -85,7 +85,7 @@ class SettingsActivity : Activity() {
         val dynamicEnabled = getSharedPreferences("velmora_ui", MODE_PRIVATE)
             .getBoolean("dynamic_colors", true)
         themeInfo.addView(VelmoraUi.text(this,
-            "Cores inspiradas no papel de parede do celular.", 11, VelmoraUi.Muted
+            if (dynamicEnabled) "Acompanhar as cores do papel de parede." else "Usar a paleta expressiva padrão do Velmora.", 11, VelmoraUi.Muted
         ).apply { setPadding(0, dp(5), 0, 0) })
         themeCard.addView(themeInfo, LinearLayout.LayoutParams(0, -2, 1f))
         themeCard.addView(Switch(this).apply {
