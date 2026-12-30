@@ -14,13 +14,14 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.breno2840.velmora.ui.VelmoraUi
 
 class AboutActivity : Activity() {
-    private val bg=Color.rgb(14,14,14)
-    private val surface=Color.rgb(22,22,22)
-    private val accent=Color.rgb(242,201,76)
-    private val mainText=Color.rgb(245,243,238)
-    private val muted=Color.rgb(154,150,143)
+    private val bg get() = VelmoraUi.Background
+    private val surface get() = VelmoraUi.Surface
+    private val accent get() = VelmoraUi.Primary
+    private val mainText get() = VelmoraUi.Text
+    private val muted get() = VelmoraUi.Muted
     private data class LicenseEntry(val name:String,val version:String,val license:String,val asset:String,val detail:String)
     private val entries=listOf(
         LicenseEntry("Material Components for Android","1.13.0","Apache License 2.0","licenses/irurueta-android-gl-curl.txt","Componentes visuais e elementos de interface."),
@@ -33,6 +34,7 @@ class AboutActivity : Activity() {
 
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        VelmoraUi.configure(this)
         WindowCompat.setDecorFitsSystemWindows(window,false)
         window.statusBarColor=bg
         window.navigationBarColor=bg
