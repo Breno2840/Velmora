@@ -291,7 +291,7 @@ class ReaderActivity : Activity() {
         renderPage()
     }
 
-    private fun showGoToPageDialog() {    private fun showGoToPageDialog() {
+    private fun showGoToPageDialog() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
