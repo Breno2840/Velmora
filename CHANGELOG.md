@@ -1,7 +1,7 @@
 ## 30/12/2026 — Ajustes do leitor EPUB
 - Restaurados os atalhos discretos Aa (fonte) e ☼ (aparência) na pílula superior.
 - Pílulas do EPUB agora usam fundo opaco nos temas claro e sépia; o tema escuro mantém seu visual.
-- Adicionado gesto de pinça para aumentar/reduzir gradualmente o tamanho do texto no EPUB, sem botões de zoom.
+- Ajustado o zoom por pinça exclusivamente nos quadrinhos (CBR/CBZ), com limite de ampliação e atualização explícita da matriz de imagem.
 
 ## 30/12/2026 — Interface unificada dos leitores
 
