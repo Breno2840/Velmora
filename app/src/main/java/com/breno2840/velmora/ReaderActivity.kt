@@ -2,12 +2,15 @@ package com.breno2840.velmora
 
 import android.app.Activity
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.graphics.RectF
 import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -35,6 +38,10 @@ class ReaderActivity : Activity() {
     private var touchDownX = 0f
     private var touchDownY = 0f
     private var touchMoved = false
+    private var lastTouchX = 0f
+    private var lastTouchY = 0f
+    private var currentScale = 1f
+    private lateinit var scaleDetector: ScaleGestureDetector
     private lateinit var topBar: View
     private lateinit var bottomBar: View
     private lateinit var pageCounter: TextView
@@ -89,28 +96,59 @@ class ReaderActivity : Activity() {
         }
         root.addView(image, FrameLayout.LayoutParams(-1, -1))
 
+        scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val nextScale = (currentScale * detector.scaleFactor).coerceIn(1f, 2.25f)
+                val factor = nextScale / currentScale
+                if (factor != 1f) {
+                    image.imageMatrix.postScale(factor, factor, detector.focusX, detector.focusY)
+                    currentScale = nextScale
+                    clampImageMatrix()
+                    touchMoved = true
+                }
+                return true
+            }
+        })
         image.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     touchDownX = event.x
                     touchDownY = event.y
+                    lastTouchX = event.x
+                    lastTouchY = event.y
                     touchMoved = false
                     true
                 }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    touchMoved = true
+                    true
+                }
                 MotionEvent.ACTION_MOVE -> {
-                    if (kotlin.math.abs(event.x - touchDownX) > dp(12) ||
-                        kotlin.math.abs(event.y - touchDownY) > dp(12)) touchMoved = true
+                    if (scaleDetector.isInProgress) {
+                        touchMoved = true
+                    } else if (currentScale > 1.01f && event.pointerCount == 1) {
+                        image.imageMatrix.postTranslate(event.x - lastTouchX, event.y - lastTouchY)
+                        clampImageMatrix()
+                        touchMoved = true
+                    } else if (kotlin.math.abs(event.x - touchDownX) > dp(12) ||
+                        kotlin.math.abs(event.y - touchDownY) > dp(12)) {
+                        touchMoved = true
+                    }
+                    lastTouchX = event.x
+                    lastTouchY = event.y
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     val dx = event.x - touchDownX
                     val dy = event.y - touchDownY
                     val threshold = dp(48)
-                    if (swipeNavigation && kotlin.math.abs(dx) >= threshold &&
+                    if (currentScale <= 1.01f && swipeNavigation &&
+                        kotlin.math.abs(dx) >= threshold &&
                         kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.25f) {
                         if (dx < 0) nextPage() else previousPage()
-                    } else if (!touchMoved) {
-                        handlePageTap(event.x)
+                    } else if (currentScale <= 1.01f && !touchMoved) {
+                        toggleBars()
                     }
                     true
                 }
@@ -122,74 +160,68 @@ class ReaderActivity : Activity() {
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(16), dp(5), dp(12), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xE61D1D1D.toInt())
-                cornerRadius = dp(32).toFloat()
-                setStroke(dp(1), 0x55343936)
+                setColor(0xD91D201E.toInt())
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), 0x44343936)
             }
-            elevation = dp(10).toFloat()
-        }
-        val back = TextView(this).apply {
-            text = "‹"; textSize = 30f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            contentDescription = "Voltar à biblioteca"
-            setOnClickListener { finish() }
+            elevation = dp(8).toFloat()
         }
         val title = TextView(this).apply {
-            text = manga.title; textSize = 15f; setTextColor(0xFFF2F0EA.toInt())
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            text = manga.title
+            textSize = 14f
+            setTextColor(0xFFF2F0EA.toInt())
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(6), 0)
             typeface = android.graphics.Typeface.create("serif", android.graphics.Typeface.BOLD)
+            contentDescription = "Título da publicação. Toque e segure para abrir as configurações."
+            setOnLongClickListener {
+                showReaderSettings()
+                true
+            }
         }
         pageCounter = TextView(this).apply {
-            setTextColor(0xFFE2D8CA.toInt()); textSize = 11f
-            setPadding(dp(9), dp(6), dp(9), dp(6))
+            setTextColor(0xFFE2D8CA.toInt())
+            textSize = 11f
+            setPadding(dp(10), dp(6), dp(10), dp(6))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0x80303430.toInt()); cornerRadius = dp(10).toFloat()
+                setColor(0x70303430.toInt())
+                cornerRadius = dp(18).toFloat()
             }
             isClickable = true
             contentDescription = "Ir para uma página específica"
             setOnClickListener { showGoToPageDialog() }
         }
-        val settings = TextView(this).apply {
-            text = "⚙"; textSize = 19f; setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF303430.toInt()); cornerRadius = dp(14).toFloat()
-            }
-            contentDescription = "Configurações do leitor"
-            setOnClickListener { showReaderSettings() }
-        }
-        top.addView(back, LinearLayout.LayoutParams(dp(36), dp(38)))
-        top.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(title, LinearLayout.LayoutParams(0, dp(36), 1f))
         top.addView(pageCounter)
-        top.addView(settings, LinearLayout.LayoutParams(dp(42), dp(44)))
         topBar = top
         val readerPillWidth = minOf(
-            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
-            360
-        ).coerceAtLeast(260)
+            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 40,
+            380
+        ).coerceAtLeast(240)
         root.addView(topBar, FrameLayout.LayoutParams(dp(readerPillWidth), dp(62), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(16)
         })
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(14), dp(1), dp(14), dp(1))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xE61D1D1D.toInt())
-                cornerRadius = dp(32).toFloat()
-                setStroke(dp(1), 0x55343936)
+                setColor(0xC91D201E.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0x33343936)
             }
-            elevation = dp(8).toFloat()
+            elevation = dp(6).toFloat()
         }
         pageSeekBar = SeekBar(this).apply {
             max = (manga.pageFiles.size - 1).coerceAtLeast(0)
             progress = 0
+            minHeight = dp(18)
             progressTintList = android.content.res.ColorStateList.valueOf(0xFFD8BFA5.toInt())
-            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFF7F3EE.toInt())
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x557A7A72)
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFE8D8C7.toInt())
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (fromUser) {
@@ -206,20 +238,6 @@ class ReaderActivity : Activity() {
             })
         }
         bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(22)))
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        actions.addView(control("‹") { previousPage() }, LinearLayout.LayoutParams(dp(42), dp(32)))
-        actions.addView(TextView(this).apply {
-            text = "TOQUE PARA OCULTAR"
-            textSize = 8f
-            letterSpacing = 0.1f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF9B9B94.toInt())
-        }, LinearLayout.LayoutParams(0, dp(32), 1f))
-        actions.addView(control("›") { nextPage() }, LinearLayout.LayoutParams(dp(42), dp(32)))
-        bottom.addView(actions, LinearLayout.LayoutParams(-1, dp(32)))
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(dp(readerPillWidth), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(18)
@@ -242,8 +260,9 @@ class ReaderActivity : Activity() {
     }
 
     private fun renderPage() {
-        val bitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 1800)
+        val bitmap = MangaLibraryStore.loadPageBitmap(this, manga, page, 2200)
         image.setImageBitmap(bitmap)
+        image.post { resetZoom() }
         updatePageCounter()
         pageSeekBar.progress = displayIndexForSource(page)
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
@@ -272,17 +291,7 @@ class ReaderActivity : Activity() {
         renderPage()
     }
 
-    private fun handlePageTap(x: Float) {
-        val width = image.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val currentDisplay = displayIndexForSource(page)
-        when {
-            x < width * 0.30f -> previousPage()
-            x > width * 0.70f -> nextPage()
-            else -> toggleBars()
-        }
-    }
-
-        private fun showGoToPageDialog() {
+    private fun showGoToPageDialog() {    private fun showGoToPageDialog() {
         val input = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
@@ -336,16 +345,13 @@ class ReaderActivity : Activity() {
     }
 
     private fun applyReaderAppearance() {
-        image.scaleType = if (fitMode == ORIGINAL_SIZE) ImageView.ScaleType.CENTER else ImageView.ScaleType.FIT_CENTER
+        if (::image.isInitialized) image.post { resetZoom() }
         pageCounter.visibility = if (showPageIndicator) View.VISIBLE else View.GONE
         if (keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (::pageSeekBar.isInitialized) {
             pageSeekBar.progress = displayIndexForSource(page)
         }
-        val actions = (bottomBar as? LinearLayout)?.getChildAt(1) as? LinearLayout
-        (actions?.getChildAt(1) as? TextView)?.text = if (rtl) "›" else "‹"
-        (actions?.getChildAt(2) as? TextView)?.text = if (rtl) "‹" else "›"
         updatePageCounter()
     }
 
@@ -491,6 +497,41 @@ class ReaderActivity : Activity() {
         val show = topBar.visibility != View.VISIBLE
         topBar.visibility = if (show) View.VISIBLE else View.GONE
         bottomBar.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun resetZoom() {
+        if (!::image.isInitialized || image.width <= 0 || image.height <= 0 || image.drawable == null) return
+        val drawable = image.drawable
+        val source = RectF(0f, 0f, drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat())
+        val target = RectF(0f, 0f, image.width.toFloat(), image.height.toFloat())
+        val base = Matrix()
+        if (fitMode == ORIGINAL_SIZE) {
+            base.setTranslate((target.width() - source.width()) / 2f, (target.height() - source.height()) / 2f)
+        } else {
+            base.setRectToRect(source, target, Matrix.ScaleToFit.CENTER)
+        }
+        image.scaleType = ImageView.ScaleType.MATRIX
+        image.imageMatrix = base
+        currentScale = 1f
+    }
+
+    private fun clampImageMatrix() {
+        val drawable = image.drawable ?: return
+        val bounds = RectF(0f, 0f, drawable.intrinsicWidth.toFloat(), drawable.intrinsicHeight.toFloat())
+        image.imageMatrix.mapRect(bounds)
+        val dx = when {
+            bounds.width() <= image.width -> image.width / 2f - bounds.centerX()
+            bounds.left > 0f -> -bounds.left
+            bounds.right < image.width -> image.width - bounds.right
+            else -> 0f
+        }
+        val dy = when {
+            bounds.height() <= image.height -> image.height / 2f - bounds.centerY()
+            bounds.top > 0f -> -bounds.top
+            bounds.bottom < image.height -> image.height - bounds.bottom
+            else -> 0f
+        }
+        image.imageMatrix.postTranslate(dx, dy)
     }
 
     private fun control(symbol: String, action: () -> Unit) = TextView(this).apply {
