@@ -2,7 +2,18 @@ package com.breno2840.velmora.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.breno2840.velmora.data.MangaLibraryStore
+import com.breno2840.velmora.epub.EpubPublication
+import java.io.File
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -30,7 +40,6 @@ import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -143,6 +152,9 @@ fun ExpressiveLibraryScreen(
                             Text("⋮", style = MaterialTheme.typography.titleLarge)
                         }
                         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Importar arquivo") }, onClick = {
+                                menuExpanded = false; onImport()
+                            })
                             DropdownMenuItem(text = { Text("Atualizar biblioteca") }, onClick = {
                                 menuExpanded = false; onRefresh()
                             })
@@ -165,11 +177,6 @@ fun ExpressiveLibraryScreen(
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 )
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onImport) {
-                Text("+", style = MaterialTheme.typography.headlineMedium)
-            }
         },
         bottomBar = {
             NavigationBar {
@@ -350,30 +357,53 @@ fun ExpressiveLibraryScreen(
 
 @Composable
 private fun BookPlaceholder(book: MangaItem) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, key1 = book.id) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (book.contentType == "epub") {
+                    val publication = EpubPublication.open(File(book.contentPath))
+                    val cover = publication.coverFile ?: return@runCatching null
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(cover.absolutePath, bounds)
+                    var sample = 1
+                    while (bounds.outWidth / sample > 420 || bounds.outHeight / sample > 620) sample *= 2
+                    BitmapFactory.decodeFile(cover.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                } else {
+                    MangaLibraryStore.loadPageBitmap(context, book, 0, 360)
+                }
+            }.getOrNull()
+        }
+    }
     val tones = listOf(
         MaterialTheme.colorScheme.primaryContainer,
         MaterialTheme.colorScheme.secondaryContainer,
         MaterialTheme.colorScheme.tertiaryContainer
     )
-    val tone = when (book.id.hashCode().absoluteValue % tones.size) {
-        0 -> tones[0]
-        1 -> tones[1]
-        else -> tones[2]
-    }
+    val tone = tones[book.id.hashCode().absoluteValue % tones.size]
     Surface(
         modifier = Modifier.size(width = 66.dp, height = 96.dp),
         color = tone,
         shape = RoundedCornerShape(topStart = 8.dp, topEnd = 16.dp, bottomEnd = 8.dp, bottomStart = 8.dp)
     ) {
-        Box(Modifier.padding(7.dp), contentAlignment = Alignment.Center) {
-            Text(
-                book.title.take(30),
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = "Capa de ${book.title}",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
             )
+        } else {
+            Box(Modifier.padding(7.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    book.title.take(30),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
