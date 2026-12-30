@@ -179,24 +179,11 @@ class ReaderActivity : Activity() {
             contentDescription = "Título da publicação. Toque para abrir as configurações."
             setOnClickListener { showReaderSettings() }
         }
-        pageCounter = TextView(this).apply {
-            setTextColor(0xFFE2D8CA.toInt())
-            textSize = 11f
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0x70303430.toInt())
-                cornerRadius = dp(18).toFloat()
-            }
-            isClickable = true
-            contentDescription = "Ir para uma página específica"
-            setOnClickListener { showGoToPageDialog() }
-        }
-        top.addView(title, LinearLayout.LayoutParams(0, dp(36), 1f))
-        top.addView(pageCounter)
+        top.addView(title, LinearLayout.LayoutParams(-1, dp(36)))
         topBar = top
         val readerPillWidth = minOf(
-            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 40,
-            380
+            (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
+            360
         ).coerceAtLeast(240)
         root.addView(topBar, FrameLayout.LayoutParams(dp(readerPillWidth), dp(62), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(16)
@@ -204,10 +191,10 @@ class ReaderActivity : Activity() {
 
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(1), dp(14), dp(1))
+            setPadding(dp(18), dp(5), dp(18), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(0xC91D201E.toInt())
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(32).toFloat()
                 setStroke(dp(1), 0x33343936)
             }
             elevation = dp(6).toFloat()
@@ -234,7 +221,17 @@ class ReaderActivity : Activity() {
                 }
             })
         }
-        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(22)))
+        bottom.addView(pageSeekBar, LinearLayout.LayoutParams(-1, dp(20)))
+        pageCounter = TextView(this).apply {
+            setTextColor(0xFFE2D8CA.toInt())
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(1), 0, dp(3))
+            isClickable = true
+            contentDescription = "Ir para uma página específica"
+            setOnClickListener { showGoToPageDialog() }
+        }
+        bottom.addView(pageCounter, LinearLayout.LayoutParams(-1, dp(18)))
         bottomBar = bottom
         root.addView(bottomBar, FrameLayout.LayoutParams(dp(readerPillWidth), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(18)
