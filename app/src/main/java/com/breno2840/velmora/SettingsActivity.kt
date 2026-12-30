@@ -1,6 +1,12 @@
 package com.breno2840.velmora
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.breno2840.velmora.ui.ExpressiveSettingsScreen
+import com.breno2840.velmora.ui.VelmoraExpressiveTheme
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -19,17 +25,62 @@ import androidx.core.view.WindowInsetsCompat
 import com.breno2840.velmora.data.ReaderSettings
 import com.breno2840.velmora.ui.VelmoraUi
 
-class SettingsActivity : Activity() {
+class SettingsActivity : ComponentActivity() {
     private var fontSizeDetail: TextView? = null
     private val readingPrefs by lazy { getSharedPreferences(ReaderSettings.PREFS, MODE_PRIVATE) }
+    private var dynamicColors by mutableStateOf(true)
+    private var bookAnimation by mutableStateOf(true)
+    private var fontSize by mutableStateOf(ReaderSettings.DEFAULT_FONT_SIZE)
+    private var pageAnimation by mutableStateOf(true)
+    private var keepScreenOn by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         VelmoraUi.configure(this)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        dynamicColors = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("dynamic_colors", true)
+        bookAnimation = getSharedPreferences("velmora_ui", MODE_PRIVATE).getBoolean("book_open_animation", true)
+        fontSize = readingPrefs.getInt(ReaderSettings.EPUB_FONT_SIZE, ReaderSettings.DEFAULT_FONT_SIZE).coerceIn(12, 32)
+        pageAnimation = readingPrefs.getBoolean(ReaderSettings.PAGE_ANIMATION, true)
+        keepScreenOn = readingPrefs.getBoolean(ReaderSettings.KEEP_SCREEN_ON, false)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = VelmoraUi.Background
         window.navigationBarColor = VelmoraUi.Background
-        setContentView(buildScreen())
+        setContent {
+            VelmoraExpressiveTheme {
+                ExpressiveSettingsScreen(
+                    dynamicColors = dynamicColors,
+                    bookAnimation = bookAnimation,
+                    fontSize = fontSize,
+                    pageAnimation = pageAnimation,
+                    keepScreenOn = keepScreenOn,
+                    onDynamicColors = { enabled ->
+                        getSharedPreferences("velmora_ui", MODE_PRIVATE).edit().putBoolean("dynamic_colors", enabled).apply()
+                        dynamicColors = enabled
+                        VelmoraUi.configure(this)
+                        recreate()
+                    },
+                    onBookAnimation = { enabled ->
+                        bookAnimation = enabled
+                        getSharedPreferences("velmora_ui", MODE_PRIVATE).edit().putBoolean("book_open_animation", enabled).apply()
+                    },
+                    onFontSize = { size ->
+                        fontSize = size
+                        readingPrefs.edit().putInt(ReaderSettings.EPUB_FONT_SIZE, size).apply()
+                    },
+                    onPageAnimation = { enabled ->
+                        pageAnimation = enabled
+                        readingPrefs.edit().putBoolean(ReaderSettings.PAGE_ANIMATION, enabled).apply()
+                    },
+                    onKeepScreenOn = { enabled ->
+                        keepScreenOn = enabled
+                        readingPrefs.edit().putBoolean(ReaderSettings.KEEP_SCREEN_ON, enabled).apply()
+                    },
+                    onStatistics = { startActivity(Intent(this, ReadingStatsActivity::class.java)) },
+                    onAbout = { startActivity(Intent(this, AboutActivity::class.java)) },
+                    onBack = ::finish
+                )
+            }
+        }
     }
 
     private fun buildScreen(): View {
