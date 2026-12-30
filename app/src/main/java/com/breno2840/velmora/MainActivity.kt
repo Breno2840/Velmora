@@ -330,14 +330,12 @@ class MainActivity : Activity() {
         val menu = PopupMenu(this, anchor)
         menu.menu.add(0, 1, 1, "Atualizar biblioteca")
         menu.menu.add(0, 2, 2, "Verificar atualizações")
-        menu.menu.add(0, 3, 3, "Ajustes")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> {
                     if (hasStorageAccess()) runStorageScan(force = true) else ensureStorageAccess(force = true)
                 }
                 2 -> checkForUpdates(silent = false)
-                3 -> startActivity(Intent(this, SettingsActivity::class.java))
             }
             true
         }
