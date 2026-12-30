@@ -10,8 +10,8 @@ android {
         applicationId = "com.breno2840.velmora"
         minSdk = 23
         targetSdk = 36
-        versionCode = 103
-        versionName = "0.1.0-beta103"
+        versionCode = 104
+        versionName = "0.1.0-beta104"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
