@@ -95,7 +95,8 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = navBar
         setContentView(buildHome())
-        refreshLibrary(animate = true)
+        // Render the existing library immediately; avoid flashing every cover on launch.
+        refreshLibrary(animate = false)
         window.decorView.postDelayed({ ensureStorageAccess() }, 700)
         window.decorView.postDelayed({ checkForUpdates(silent = true) }, 1800)
     }
@@ -389,7 +390,19 @@ class MainActivity : Activity() {
     private fun refreshLibrary(animate: Boolean = false) {
         if (!::library.isInitialized) return
         val items = filteredItems()
-        lastRenderedLibraryKey = libraryRenderKey()
+        val renderKey = buildString {
+            append(activeTab.name).append('|').append(sortMode.name).append('|').append(searchQuery)
+            items.forEach { item ->
+                append('|').append(item.id).append(':').append(item.title)
+                    .append(':').append(item.lastPage).append(':').append(item.hasProgress)
+                    .append(':').append(item.favorite).append(':').append(item.read)
+                    .append(':').append(item.contentCount)
+                    .append(':').append(item.progression)
+            }
+        }
+        // Keep existing row and cover views when the visible library has not changed.
+        if (renderKey == lastRenderedLibraryKey) return
+        lastRenderedLibraryKey = renderKey
         library.removeAllViews()
 
         if (items.isEmpty()) {
