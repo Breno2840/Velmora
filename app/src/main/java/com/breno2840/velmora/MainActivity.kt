@@ -283,7 +283,6 @@ class MainActivity : Activity() {
                         activeTab = tab
                         buildTabs()
                         refreshLibrary(animate = true)
-                        VelmoraUi.animatePress(this)
                     }
                 }
             }
