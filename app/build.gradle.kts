@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.breno2840.velmora"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.breno2840.velmora"
