@@ -1,7 +1,6 @@
 package com.breno2840.velmora.ui
 
 import android.content.Context
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -12,7 +11,7 @@ import android.widget.TextView
 object VelmoraUi {
     // Material 3 Expressive palette. Android 12+ follows the device wallpaper;
     // older devices use a calm violet/blue fallback palette.
-    var Background = Color.rgb((14), 14, 20)
+    var Background = Color.rgb(18, 18, 24)
         private set
     var Surface = Color.rgb(24, 24, 34)
         private set
@@ -46,7 +45,6 @@ object VelmoraUi {
     val Highlight = Color.rgb(252, 233, 159)
 
     var paletteChanged = false
-    private var configured = false
 
     fun configure(context: Context) {
         val preferences = context.getSharedPreferences("velmora_ui", Context.MODE_PRIVATE)
@@ -81,7 +79,6 @@ object VelmoraUi {
             Border = Color.rgb(68, 65, 86)
             Track = Color.rgb(76, 72, 94)
         }
-        configured = true
     }
 
     private fun systemColor(context: Context, name: String, fallback: Int): Int {
