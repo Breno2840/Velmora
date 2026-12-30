@@ -1,3 +1,6 @@
+## 30/12/2026 — Menu da tela inicial
+- Removida a opção duplicada “Ajustes” do menu de três pontos; as configurações continuam acessíveis pelo botão dedicado na navegação inferior.
+
 ## 30/12/2026 — Ajustes do leitor EPUB
 - Restaurados os atalhos discretos Aa (fonte) e ☼ (aparência) na pílula superior.
 - Pílulas do EPUB agora usam fundo opaco nos temas claro e sépia; o tema escuro mantém seu visual.
