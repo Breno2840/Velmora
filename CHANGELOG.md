@@ -1,3 +1,9 @@
+## 30/12/2026 — Interface unificada dos leitores
+
+- Padronizadas as barras flutuantes de EPUB e quadrinhos: título em pílula superior e progresso com posição da leitura na pílula inferior.
+- Removidos os controles visuais redundantes do rodapé do EPUB; sumário, marcadores, aparência e tema continuam acessíveis pelo toque no título.
+- Quadrinhos agora exibem posição e percentual no mesmo formato visual do EPUB; o número da página saiu da pílula superior.
+
 ## Leitor de quadrinhos — interface minimalista e zoom por gesto
 
 - Removidos o botão de engrenagem, o botão de voltar e as setas de navegação da interface durante a leitura.
