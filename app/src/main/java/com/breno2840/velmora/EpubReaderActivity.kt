@@ -210,8 +210,6 @@ class EpubReaderActivity : FragmentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
         }
-        backBtn = action("‹", 28) { finish() }
-        topBar.addView(backBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
         titleView = TextView(this).apply {
             text = item.title
             textSize = 15f
@@ -220,15 +218,16 @@ class EpubReaderActivity : FragmentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
         }
-        topBar.addView(titleView, LinearLayout.LayoutParams(0, dp(44), 1f))
+        titleView.setOnClickListener { showMoreMenu(titleView) }
+        topBar.addView(titleView, LinearLayout.LayoutParams(-1, dp(44)))
         bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
             toggleBookmark(chapter)
         }
-        topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(44), dp(44)))
+
         val topPillWidth = minOf(
             (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
             360
-        ).coerceAtLeast(260)
+        ).coerceAtLeast(240)
         rootLayout.addView(topBar, FrameLayout.LayoutParams(
             dp(topPillWidth), dp(62), Gravity.TOP or Gravity.CENTER_HORIZONTAL
         ).apply {
@@ -253,7 +252,7 @@ class EpubReaderActivity : FragmentActivity() {
         // Seamless bottom control bar matching the page theme
         bottomPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(18), dp(5), dp(18), dp(5))
         }
         seekBar = SeekBar(this).apply {
             max = 1000
@@ -267,7 +266,7 @@ class EpubReaderActivity : FragmentActivity() {
         val metaRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(0), dp(4), dp(6))
+            setPadding(dp(4), dp(1), dp(4), dp(3))
         }
         counter = TextView(this).apply {
             textSize = 11f
@@ -276,40 +275,8 @@ class EpubReaderActivity : FragmentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         metaRow.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
-        clockView = TextView(this).apply {
-            text = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
-            textSize = 11f
-        }
-        metaRow.addView(clockView)
         bottomPanel.addView(metaRow)
 
-        val iconBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        paperIcons.clear()
-        fun paperAction(symbol: String, sizeSp: Int, onClick: () -> Unit): TextView =
-            TextView(this).apply {
-                text = symbol
-                textSize = sizeSp.toFloat()
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { onClick() }
-                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
-                paperIcons.add(this)
-            }
-        iconBar.addView(paperAction("‹", 24) { move(-1); seekBar.progress = chapter })
-        iconBar.addView(paperAction("≡", 21) { showContents() })
-        iconBar.addView(paperAction("Aa", 15) { showAppearance() })
-        iconBar.addView(paperAction("☼", 19) {
-            theme = (theme + 1) % 3
-            prefs.edit().putInt("theme", theme).apply()
-            globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
-            applyReadingStyle()
-        })
-        iconBar.addView(paperAction("›", 24) { move(1); seekBar.progress = chapter })
-        bottomPanel.addView(iconBar)
 
         bottomPanel.background = readerPanel()
         val pillWidthDp = minOf(
@@ -408,14 +375,11 @@ class EpubReaderActivity : FragmentActivity() {
             }
             bottomDivider.setBackgroundColor(dividerColor)
             titleView.setTextColor(fgColor)
-            backBtn.setTextColor(fgColor)
             bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
             counter.setTextColor(mutedColor)
-            clockView.setTextColor(mutedColor)
             seekBar.progressTintList = ColorStateList.valueOf(accentColor)
             seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
             seekBar.progressBackgroundTintList = ColorStateList.valueOf(trackColor)
-            paperIcons.forEach { it.setTextColor(fgColor) }
             bottomPanel.background = readerPanel().apply {
                 setColor(if (isDark) 0xE61D1D1D.toInt() else 0xE6F8F3E8.toInt())
                 setStroke(dp(1), if (isDark) 0x55FFFFFF else 0x55877B68)
