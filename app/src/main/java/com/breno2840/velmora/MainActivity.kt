@@ -989,6 +989,8 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = if (selected) VelmoraUi.pill(this@MainActivity, Raised) else null
             isClickable = true
             isFocusable = true
             contentDescription = title
