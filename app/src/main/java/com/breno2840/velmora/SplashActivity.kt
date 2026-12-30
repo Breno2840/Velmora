@@ -18,6 +18,7 @@ class SplashActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VelmoraUi.configure(this)
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = VelmoraUi.Background
         window.navigationBarColor = VelmoraUi.Background
