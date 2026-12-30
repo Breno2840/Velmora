@@ -77,138 +77,152 @@ class ReadingStatsActivity : Activity() {
         val totalTime = ReadingTracker.totalTime(this)
         val sessions = ReadingTracker.totalSessions(this)
         val pages = ReadingTracker.totalPages(this)
+        val publications = MangaLibraryStore.all(this).size
         val achievements = AchievementStore.all(this)
         val unlocked = achievements.count { it.unlocked }
 
+        content.addView(VelmoraUi.text(this, "SEU HISTÓRICO", 10, VelmoraUi.Primary, true).apply {
+            letterSpacing = 0.16f
+            setPadding(0, 0, 0, dp(12))
+        })
+
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Raised, 24, true)
+            setPadding(dp(20), dp(19), dp(20), dp(19))
+            background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Raised, 22, true)
         }
-        hero.addView(VelmoraUi.section(this, "TEMPO TOTAL DE LEITURA"))
-        hero.addView(VelmoraUi.text(this, ReadingTracker.formatDuration(totalTime), 38, VelmoraUi.Text, true).apply {
-            setPadding(0, dp(12), 0, dp(5))
+        hero.addView(VelmoraUi.text(this, "Tempo dedicado à leitura", 14, VelmoraUi.Muted, true))
+        hero.addView(VelmoraUi.text(this, ReadingTracker.formatDuration(totalTime), 36, VelmoraUi.Text, true).apply {
+            setPadding(0, dp(9), 0, dp(5))
         })
         hero.addView(VelmoraUi.text(
             this,
-            "Seu tempo acumulado dentro das histórias.",
+            if (sessions == 1) "Em 1 sessão de leitura" else "Ao longo de $sessions sessões de leitura",
             12,
             VelmoraUi.Muted
         ))
         content.addView(hero)
 
-        val stats = LinearLayout(this).apply {
+        content.addView(VelmoraUi.text(this, "VISÃO GERAL", 10, VelmoraUi.Primary, true).apply {
+            letterSpacing = 0.14f
+            setPadding(0, dp(25), 0, dp(12))
+        })
+        val metrics = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val firstRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        firstRow.addView(metric("PÁGINAS LIDAS", pages.toString(), "▤"), metricParams(0))
+        firstRow.addView(metric("PUBLICAÇÕES", publications.toString(), "▧"), metricParams(1))
+        val secondRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(14), 0, dp(26))
+            setPadding(0, dp(10), 0, 0)
         }
-        stats.addView(statCard("PUBLICAÇÕES", MangaLibraryStore.all(this).size.toString()), statsParams(0))
-        stats.addView(statCard("SESSÕES", sessions.toString()), statsParams(1))
-        stats.addView(statCard("CONQUISTAS", "$unlocked/${achievements.size}"), statsParams(2))
-        content.addView(stats)
+        secondRow.addView(metric("SESSÕES", sessions.toString(), "◷"), metricParams(0))
+        secondRow.addView(metric("CONQUISTAS", "$unlocked/" + achievements.size, "✧"), metricParams(1))
+        metrics.addView(firstRow)
+        metrics.addView(secondRow)
+        content.addView(metrics)
 
-        val achievementHeader = LinearLayout(this).apply {
+        val sectionHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(29), 0, dp(5))
         }
-        val heading = LinearLayout(this@ReadingStatsActivity).apply {
+        val titleGroup = LinearLayout(this@ReadingStatsActivity).apply {
             orientation = LinearLayout.VERTICAL
-            addView(VelmoraUi.section(this@ReadingStatsActivity, "CONQUISTAS"))
-            addView(VelmoraUi.text(this@ReadingStatsActivity, "Pequenos marcos da sua jornada.", 12, VelmoraUi.Muted).apply {
-                setPadding(0, dp(6), 0, 0)
+            addView(VelmoraUi.text(this@ReadingStatsActivity, "Conquistas", 19, VelmoraUi.Text, true))
+            addView(VelmoraUi.text(this@ReadingStatsActivity, "Cada leitura conta uma história.", 12, VelmoraUi.Muted).apply {
+                setPadding(0, dp(4), 0, 0)
             })
         }
-        achievementHeader.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-        achievementHeader.addView(VelmoraUi.text(this, "$unlocked/${achievements.size}", 13, VelmoraUi.Primary, true))
-        content.addView(achievementHeader)
-        content.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        sectionHeader.addView(titleGroup, LinearLayout.LayoutParams(0, -2, 1f))
+        sectionHeader.addView(VelmoraUi.text(this, "$unlocked de " + achievements.size, 12, VelmoraUi.Primary, true))
+        content.addView(sectionHeader)
+
+        val overall = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = achievements.size.coerceAtLeast(1)
             progress = unlocked
             progressTintList = ColorStateList.valueOf(VelmoraUi.Primary)
             progressBackgroundTintList = ColorStateList.valueOf(VelmoraUi.Track)
-        }, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(13); bottomMargin = dp(15) })
-        achievements.forEach { achievement ->
-            content.addView(achievementCard(achievement), LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(10)
-            })
         }
+        content.addView(overall, LinearLayout.LayoutParams(-1, dp(3)).apply {
+            topMargin = dp(13)
+            bottomMargin = dp(15)
+        })
+
+        achievements.forEachIndexed { index, achievement ->
+            content.addView(achievementRow(achievement))
+            if (index != achievements.lastIndex) {
+                content.addView(VelmoraUi.divider(this, 2), LinearLayout.LayoutParams(-1, dp(1)).apply {
+                    topMargin = dp(13)
+                    bottomMargin = dp(13)
+                })
+            }
+        }
+
         content.addView(VelmoraUi.text(
             this,
-            "O tempo é contabilizado enquanto uma publicação está aberta no leitor.",
+            "O tempo é contado enquanto uma publicação está aberta no leitor.",
             11,
             VelmoraUi.Muted
         ).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, 0)
+            setPadding(dp(8), dp(24), dp(8), 0)
         })
     }
 
-    private fun statsParams(index: Int) = LinearLayout.LayoutParams(0, -2, 1f).apply {
-        if (index < 2) rightMargin = dp(10)
+    private fun metricParams(index: Int) = LinearLayout.LayoutParams(0, -2, 1f).apply {
+        if (index == 0) rightMargin = dp(10)
     }
 
-    private fun statCard(label: String, value: String) = LinearLayout(this).apply {
+    private fun metric(label: String, value: String, symbol: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(15), dp(12), dp(15))
-        background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Surface, 17)
-        addView(VelmoraUi.text(this@ReadingStatsActivity, label, 8, VelmoraUi.Muted, true).apply {
-            letterSpacing = 0.1f
+        setPadding(dp(15), dp(14), dp(14), dp(15))
+        background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Surface, 17, true)
+        addView(VelmoraUi.text(this@ReadingStatsActivity, symbol, 18, VelmoraUi.Primary, true))
+        addView(VelmoraUi.text(this@ReadingStatsActivity, value, 25, VelmoraUi.Text, true).apply {
+            setPadding(0, dp(9), 0, dp(3))
         })
-        addView(VelmoraUi.text(this@ReadingStatsActivity, value, 23, VelmoraUi.Text, true).apply {
-            setPadding(0, dp(8), 0, 0)
+        addView(VelmoraUi.text(this@ReadingStatsActivity, label, 9, VelmoraUi.Muted, true).apply {
+            letterSpacing = 0.06f
         })
     }
 
-    private fun achievementCard(achievement: Achievement) = LinearLayout(this).apply {
+    private fun achievementRow(achievement: Achievement) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(13), dp(13), dp(15), dp(13))
-        background = VelmoraUi.card(
-            this@ReadingStatsActivity,
-            if (achievement.unlocked) VelmoraUi.Raised else VelmoraUi.Surface,
-            18,
-            true
-        )
-        addView(VelmoraUi.text(
-            this@ReadingStatsActivity,
-            achievement.symbol,
-            24,
-            if (achievement.unlocked) VelmoraUi.Primary else VelmoraUi.Muted,
-            true
+        setPadding(0, dp(7), 0, dp(7))
+        val mark = VelmoraUi.text(
+            this@ReadingStatsActivity, achievement.symbol, 22,
+            if (achievement.unlocked) VelmoraUi.Primary else VelmoraUi.Muted, true
         ).apply {
             gravity = Gravity.CENTER
-            background = VelmoraUi.card(this@ReadingStatsActivity, VelmoraUi.Background, 15)
-        }, LinearLayout.LayoutParams(dp(54), dp(58)))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (achievement.unlocked) VelmoraUi.Raised else VelmoraUi.Surface)
+            }
+        }
+        addView(mark, LinearLayout.LayoutParams(dp(48), dp(48)))
         val info = LinearLayout(this@ReadingStatsActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), 0, 0, 0)
         }
         info.addView(VelmoraUi.text(
-            this@ReadingStatsActivity,
-            achievement.title,
-            15,
-            VelmoraUi.Text,
-            true
+            this@ReadingStatsActivity, achievement.title, 14,
+            if (achievement.unlocked) VelmoraUi.Text else VelmoraUi.Muted, true
         ))
         info.addView(VelmoraUi.text(
-            this@ReadingStatsActivity,
-            achievement.description,
-            11,
-            VelmoraUi.Muted
-        ).apply { setPadding(0, dp(4), 0, 0) })
-        info.addView(ProgressBar(this@ReadingStatsActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+            this@ReadingStatsActivity, achievement.description, 11, VelmoraUi.Muted
+        ).apply { setPadding(0, dp(3), 0, 0) })
+        val progress = ProgressBar(this@ReadingStatsActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            this.progress = (achievement.fraction * 100).toInt()
-            progressTintList = ColorStateList.valueOf(
-                if (achievement.unlocked) VelmoraUi.Primary else VelmoraUi.Muted
-            )
-        }, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(11) })
+            this.progress = (achievement.fraction * 100).toInt().coerceIn(0, 100)
+            progressTintList = ColorStateList.valueOf(if (achievement.unlocked) VelmoraUi.Primary else VelmoraUi.Muted)
+            progressBackgroundTintList = ColorStateList.valueOf(VelmoraUi.Track)
+        }
+        info.addView(progress, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(9) })
         info.addView(VelmoraUi.text(
-            this@ReadingStatsActivity,
-            progressLabel(achievement),
-            10,
-            if (achievement.unlocked) VelmoraUi.Primary else VelmoraUi.Muted,
-            true
-        ).apply { setPadding(0, dp(7), 0, 0) })
+            this@ReadingStatsActivity, progressLabel(achievement), 9,
+            if (achievement.unlocked) VelmoraUi.Primary else VelmoraUi.Muted, true
+        ).apply { setPadding(0, dp(6), 0, 0) })
         addView(info, LinearLayout.LayoutParams(0, -2, 1f))
     }
 
@@ -216,8 +230,8 @@ class ReadingStatsActivity : Activity() {
         val timeAchievement = achievement.id in setOf("first_minute", "reading_hour", "marathon")
         val current = if (timeAchievement) ReadingTracker.formatDuration(achievement.current) else achievement.current.toString()
         val target = if (timeAchievement) ReadingTracker.formatDuration(achievement.target) else achievement.target.toString()
-        val status = if (achievement.unlocked) "DESBLOQUEADA" else "EM PROGRESSO"
-        return "$status  •  $current de $target"
+        val status = if (achievement.unlocked) "CONCLUÍDA" else "EM ANDAMENTO"
+        return "$status  •  $current / $target"
     }
 
     private fun dp(value: Int) = VelmoraUi.dp(this, value)
