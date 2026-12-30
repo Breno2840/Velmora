@@ -98,10 +98,12 @@ class ReaderActivity : Activity() {
 
         scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                val nextScale = (currentScale * detector.scaleFactor).coerceIn(1f, 2.25f)
+                val nextScale = (currentScale * detector.scaleFactor).coerceIn(1f, 3f)
                 val factor = nextScale / currentScale
                 if (factor != 1f) {
-                    image.imageMatrix.postScale(factor, factor, detector.focusX, detector.focusY)
+                    val matrix = Matrix(image.imageMatrix)
+                    matrix.postScale(factor, factor, detector.focusX, detector.focusY)
+                    image.imageMatrix = matrix
                     currentScale = nextScale
                     clampImageMatrix()
                     touchMoved = true
@@ -128,7 +130,9 @@ class ReaderActivity : Activity() {
                     if (scaleDetector.isInProgress) {
                         touchMoved = true
                     } else if (currentScale > 1.01f && event.pointerCount == 1) {
-                        image.imageMatrix.postTranslate(event.x - lastTouchX, event.y - lastTouchY)
+                        val matrix = Matrix(image.imageMatrix)
+                        matrix.postTranslate(event.x - lastTouchX, event.y - lastTouchY)
+                        image.imageMatrix = matrix
                         clampImageMatrix()
                         touchMoved = true
                     } else if (kotlin.math.abs(event.x - touchDownX) > dp(12) ||
@@ -527,7 +531,9 @@ class ReaderActivity : Activity() {
             bounds.bottom < image.height -> image.height - bounds.bottom
             else -> 0f
         }
-        image.imageMatrix.postTranslate(dx, dy)
+        val matrix = Matrix(image.imageMatrix)
+        matrix.postTranslate(dx, dy)
+        image.imageMatrix = matrix
     }
 
     private fun control(symbol: String, action: () -> Unit) = TextView(this).apply {
