@@ -367,7 +367,7 @@ class MainActivity : Activity() {
         if (item.read) return 100
         if (!item.hasProgress) return 0
         if (item.contentType == "epub" && item.progression != null) {
-            return (item.progression * 100.0).toInt().coerceIn(0, 100)
+            return Math.round(item.progression * 100.0).toInt().coerceIn(0, 100)
         }
         val total = totalUnits(item)
         if (total <= 0) return 0

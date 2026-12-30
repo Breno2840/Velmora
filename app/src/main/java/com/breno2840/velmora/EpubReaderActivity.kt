@@ -856,10 +856,11 @@ class EpubReaderActivity : FragmentActivity() {
         }
 
         val currentPosition = locator?.locations?.position
+        val chapterCount = publication.chapters.size
         counter.text = if (totalPositions > 0 && currentPosition != null) {
-            "Pág. ${currentPosition.coerceIn(1, totalPositions)} / $totalPositions  •  $percent%"
+            "${currentPosition.coerceIn(1, totalPositions)} de $totalPositions  •  $percent%"
         } else {
-            "$percent% lido"
+            "${(chapter + 1).coerceIn(1, chapterCount)} de $chapterCount  •  $percent%"
         }
     }
 
