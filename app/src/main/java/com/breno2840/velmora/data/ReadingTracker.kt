@@ -1,7 +1,21 @@
 package com.breno2840.velmora.data
 
 import android.content.Context
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+
+data class ReadingDay(
+    val key: String,
+    val label: String,
+    val weekday: String,
+    val timeMs: Long,
+    val pages: Int,
+    val sessions: Int
+) {
+    val hasActivity: Boolean get() = timeMs > 0L || pages > 0 || sessions > 0
+}
 
 object ReadingTracker {
     private const val PREFS = "velmora_reading_stats"
@@ -11,6 +25,9 @@ object ReadingTracker {
     private const val PAGES_PREFIX = "pages_"
     private const val SESSIONS = "sessions"
     private const val LAST_READ = "last_read"
+    private const val DAY_TIME_PREFIX = "day_time_"
+    private const val DAY_PAGES_PREFIX = "day_pages_"
+    private const val DAY_SESSIONS_PREFIX = "day_sessions_"
     private const val MAX_SESSION_MS = 30 * 60 * 1000L
 
     @Volatile private var activeId: String? = null
@@ -37,11 +54,14 @@ object ReadingTracker {
         val now = System.currentTimeMillis()
         val elapsed = if (since <= 0L) 0L else (now - since).coerceIn(0L, MAX_SESSION_MS)
         if (elapsed > 0L) {
+            val day = dayKey(now)
             val editor = prefs.edit()
                 .putLong(TOTAL_PREFIX + id, prefs.getLong(TOTAL_PREFIX + id, 0L) + elapsed)
                 .putLong(LAST_READ, now)
+                .putLong(DAY_TIME_PREFIX + day, prefs.getLong(DAY_TIME_PREFIX + day, 0L) + elapsed)
             if (elapsed >= 1000L) {
                 editor.putInt(SESSIONS, prefs.getInt(SESSIONS, 0) + 1)
+                editor.putInt(DAY_SESSIONS_PREFIX + day, prefs.getInt(DAY_SESSIONS_PREFIX + day, 0) + 1)
             }
             editor.apply()
         }
@@ -67,7 +87,11 @@ object ReadingTracker {
     fun recordPageTurn(context: Context, id: String) {
         if (id.isBlank()) return
         val prefs = preferences(context)
-        prefs.edit().putInt(PAGES_PREFIX + id, prefs.getInt(PAGES_PREFIX + id, 0) + 1).apply()
+        val day = dayKey(System.currentTimeMillis())
+        prefs.edit()
+            .putInt(PAGES_PREFIX + id, prefs.getInt(PAGES_PREFIX + id, 0) + 1)
+            .putInt(DAY_PAGES_PREFIX + day, prefs.getInt(DAY_PAGES_PREFIX + day, 0) + 1)
+            .apply()
     }
 
     fun totalPages(context: Context): Int {
@@ -76,6 +100,51 @@ object ReadingTracker {
             .filter { it.startsWith(PAGES_PREFIX) }
             .fold(0) { sum, key -> sum + prefs.getInt(key, 0) }
     }
+
+    fun dailyActivity(context: Context, days: Int = 7): List<ReadingDay> {
+        val prefs = preferences(context)
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val dateFormat = SimpleDateFormat("dd/MM", Locale("pt", "BR"))
+        val weekdayFormat = SimpleDateFormat("EE", Locale("pt", "BR"))
+        val result = ArrayList<ReadingDay>(days.coerceIn(1, 90))
+        repeat(days.coerceIn(1, 90)) {
+            val date = calendar.time
+            val key = dayKey(date.time)
+            result.add(
+                ReadingDay(
+                    key = key,
+                    label = dateFormat.format(date),
+                    weekday = weekdayFormat.format(date).replaceFirstChar { it.uppercase() },
+                    timeMs = prefs.getLong(DAY_TIME_PREFIX + key, 0L) +
+                        if (key == dayKey(System.currentTimeMillis())) activeElapsed(context) else 0L,
+                    pages = prefs.getInt(DAY_PAGES_PREFIX + key, 0),
+                    sessions = prefs.getInt(DAY_SESSIONS_PREFIX + key, 0)
+                )
+            )
+            calendar.add(Calendar.DAY_OF_YEAR, -1)
+        }
+        return result.asReversed()
+    }
+
+    fun readingStreak(context: Context): Int {
+        val days = dailyActivity(context, 90).asReversed()
+        var streak = 0
+        for ((index, day) in days.withIndex()) {
+            if (!day.hasActivity) {
+                if (index == 0) continue
+                break
+            }
+            streak++
+        }
+        return streak
+    }
+
+    fun activeDays(context: Context, days: Int = 30): Int =
+        dailyActivity(context, days).count { it.hasActivity }
 
     fun formatDuration(milliseconds: Long): String {
         if (milliseconds <= 0L) return "0 min"
@@ -96,6 +165,9 @@ object ReadingTracker {
         if (since <= 0L) return 0L
         return (System.currentTimeMillis() - since).coerceIn(0L, MAX_SESSION_MS)
     }
+
+    private fun dayKey(timestamp: Long): String =
+        SimpleDateFormat("yyyyMMdd", Locale.US).format(timestamp)
 
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
