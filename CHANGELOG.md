@@ -1,3 +1,11 @@
+## 01/01/2027 — Painel de estatísticas e histórico diário
+
+- Reformulada a tela “Sua jornada” com hierarquia visual mais clara e cartões de leitura.
+- Adicionado gráfico de atividade dos últimos 7 dias, com tempo de leitura por dia e resumo de páginas.
+- O acompanhamento diário passa a registrar tempo, páginas/capítulos e sessões, além de calcular dias ativos, média por dia ativo e sequência de leitura.
+- Incluído um resumo do progresso da biblioteca, com percentual geral e progresso das publicações.
+- Mantidos os totais e as conquistas existentes; o histórico diário começa a ser preenchido a partir desta versão, sem inventar dados retroativos.
+
 ## 30/12/2026 — Biblioteca sem cintilação
 - Removida a animação de entrada em sequência ao abrir o app, evitando que todas as capas pisquem.
 - A biblioteca agora preserva as linhas já exibidas e ignora atualizações quando a lista visível não mudou.
