@@ -130,6 +130,11 @@ class SettingsActivity : Activity() {
         fontRow.isFocusable = true
         fontRow.setOnClickListener { showFontSizeDialog() }
         reading.addView(fontRow)
+        val bookmarkColor = row("Cor do marcador", bookmarkColorDescription())
+        bookmarkColor.isClickable = true
+        bookmarkColor.isFocusable = true
+        bookmarkColor.setOnClickListener { showBookmarkColorDialog(bookmarkColor) }
+        reading.addView(bookmarkColor)
         reading.addView(VelmoraUi.divider(this))
         reading.addView(settingSwitch("Animação de virar página", readingPrefs.getBoolean(ReaderSettings.PAGE_ANIMATION, true)) { checked ->
             readingPrefs.edit().putBoolean(ReaderSettings.PAGE_ANIMATION, checked).apply()
@@ -191,6 +196,23 @@ class SettingsActivity : Activity() {
         setPadding(dp(4), dp(11), dp(4), dp(11))
         buttonTintList = ColorStateList.valueOf(VelmoraUi.Primary)
         setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
+    }
+
+
+    private fun bookmarkColorDescription(): String {
+        val names = listOf("Automática (cor do tema)", "Vermelho", "Laranja", "Dourado", "Verde", "Azul")
+        return names.getOrElse(readingPrefs.getInt("epub_bookmark_color", -1) + 1) { names[0] }
+    }
+
+    private fun showBookmarkColorDialog(target: View) {
+        val names = arrayOf("Automática — acompanha o tema", "Vermelho", "Laranja", "Dourado", "Verde", "Azul")
+        val selected = readingPrefs.getInt("epub_bookmark_color", -1) + 1
+        AlertDialog.Builder(this).setTitle("Cor do marcador")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                readingPrefs.edit().putInt("epub_bookmark_color", which - 1).apply()
+                (target as? LinearLayout)?.let { (it.getChildAt(1) as? TextView)?.text = bookmarkColorDescription() }
+                dialog.dismiss()
+            }.setNegativeButton("Cancelar", null).show()
     }
 
     private fun showFontSizeDialog() {
