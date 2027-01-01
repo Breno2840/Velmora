@@ -407,7 +407,7 @@ class EpubReaderActivity : FragmentActivity() {
             // Reader actions follow the active paper theme for consistent contrast.
             if (::fontAction.isInitialized) fontAction.setTextColor(fgColor)
             if (::themeAction.isInitialized) themeAction.setTextColor(fgColor)
-            bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
+            bookmarkBtn.setTextColor(if (isCurrentPageBookmarked()) accentColor else mutedColor)
             if (::bookmarkRibbon.isInitialized) bookmarkRibbon.setColor(selectedBookmarkColor(accentColor))
             counter.setTextColor(mutedColor)
             seekBar.progressTintList = ColorStateList.valueOf(accentColor)
