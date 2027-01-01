@@ -337,6 +337,7 @@ class EpubReaderActivity : FragmentActivity() {
         // Keep the EPUB viewport edge-to-edge. Overlay controls never affect its size.
         enterImmersiveMode()
         applyReadingStyle()
+        updateBookmarkRibbon(false)
         openReadium(item)
     }
 
