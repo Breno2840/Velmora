@@ -147,6 +147,8 @@ class EpubReaderActivity : FragmentActivity() {
     private lateinit var rootLayout: FrameLayout
     private lateinit var titleView: TextView
     private lateinit var bookmarkBtn: TextView
+    private lateinit var fontAction: TextView
+    private lateinit var themeAction: TextView
     private lateinit var seekBar: SeekBar
     private lateinit var clockView: TextView
     private lateinit var bottomDivider: View
@@ -220,12 +222,12 @@ class EpubReaderActivity : FragmentActivity() {
             setOnClickListener { showMoreMenu(this) }
         }
         topBar.addView(titleView, LinearLayout.LayoutParams(0, dp(36), 1f))
-        val fontAction = action("Aa", 16) { showAppearance() }.apply {
+        fontAction = action("Aa", 16) { showAppearance() }.apply {
             setTextColor(Color.WHITE)
             contentDescription = "Fonte e aparência"
             minWidth = dp(36)
         }
-        val themeAction = action("☼", 21) {
+        themeAction = action("☼", 21) {
             theme = (theme + 1) % 3
             prefs.edit().putInt("theme", theme).apply()
             globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
@@ -392,7 +394,7 @@ class EpubReaderActivity : FragmentActivity() {
             }
             bottomDivider.setBackgroundColor(dividerColor)
             titleView.setTextColor(fgColor)
-            bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
+            // Reader actions follow the active paper theme for consistent contrast.\n            if (::fontAction.isInitialized) fontAction.setTextColor(fgColor)\n            if (::themeAction.isInitialized) themeAction.setTextColor(fgColor)\n            bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
             counter.setTextColor(mutedColor)
             seekBar.progressTintList = ColorStateList.valueOf(accentColor)
             seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
