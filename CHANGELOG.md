@@ -417,3 +417,7 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 
 ## 01/01/2027 — Contraste dos controles do leitor EPUB
 - Ajustada a cor dos controles de fonte (Aa) e tema (sol) para acompanhar o texto do tema ativo, mantendo contraste nos temas claro, sépia e escuro.
+
+## 01/01/2027 — Estabilidade visual das capas na biblioteca
+- Adicionado cache em memória para capas já decodificadas, evitando que desapareçam e sejam extraídas novamente ao retornar à tela inicial.
+- A atualização do progresso continua funcionando sem exigir alterações no leitor EPUB/CBR.
