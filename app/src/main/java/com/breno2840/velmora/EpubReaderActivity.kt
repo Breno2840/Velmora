@@ -3,6 +3,9 @@ package com.breno2840.velmora
 import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -147,6 +150,7 @@ class EpubReaderActivity : FragmentActivity() {
     private lateinit var rootLayout: FrameLayout
     private lateinit var titleView: TextView
     private lateinit var bookmarkBtn: TextView
+    private lateinit var bookmarkRibbon: BookmarkRibbonView
     private lateinit var fontAction: TextView
     private lateinit var themeAction: TextView
     private lateinit var seekBar: SeekBar
@@ -262,6 +266,8 @@ class EpubReaderActivity : FragmentActivity() {
             FrameLayout.LayoutParams.MATCH_PARENT
         )
         rootLayout.addView(pageContainer, pageParams)
+        bookmarkRibbon = BookmarkRibbonView(this).apply { visibility = View.GONE; contentDescription = "Marcador da página" }
+        rootLayout.addView(bookmarkRibbon, FrameLayout.LayoutParams(dp(25), dp(54), Gravity.TOP or Gravity.END).apply { topMargin = dp(4); rightMargin = dp(25) })
         topBar.bringToFront()
 
         // Subtle divider above bottom controls
@@ -368,6 +374,7 @@ class EpubReaderActivity : FragmentActivity() {
         if (link != null) navigator?.go(link, animated = false)
         MangaLibraryStore.updateProgress(this, bookId, chapter)
         if (::bookmarkBtn.isInitialized) bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
+        updateBookmarkRibbon(false)
         updateCounter()
     }
 
@@ -394,7 +401,11 @@ class EpubReaderActivity : FragmentActivity() {
             }
             bottomDivider.setBackgroundColor(dividerColor)
             titleView.setTextColor(fgColor)
-            // Reader actions follow the active paper theme for consistent contrast.\n            if (::fontAction.isInitialized) fontAction.setTextColor(fgColor)\n            if (::themeAction.isInitialized) themeAction.setTextColor(fgColor)\n            bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
+            // Reader actions follow the active paper theme for consistent contrast.
+            if (::fontAction.isInitialized) fontAction.setTextColor(fgColor)
+            if (::themeAction.isInitialized) themeAction.setTextColor(fgColor)
+            bookmarkBtn.setTextColor(if (isBookmarked(chapter)) accentColor else mutedColor)
+            if (::bookmarkRibbon.isInitialized) bookmarkRibbon.setColor(selectedBookmarkColor(accentColor))
             counter.setTextColor(mutedColor)
             seekBar.progressTintList = ColorStateList.valueOf(accentColor)
             seekBar.thumbTintList = ColorStateList.valueOf(accentColor)
@@ -486,6 +497,7 @@ class EpubReaderActivity : FragmentActivity() {
                                     if (::bookmarkBtn.isInitialized) {
                                         bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
                                     }
+                                    updateBookmarkRibbon(false)
                                 }
                                 MangaLibraryStore.updateEpubProgress(
                                     this@EpubReaderActivity,
@@ -665,12 +677,62 @@ class EpubReaderActivity : FragmentActivity() {
         if (::bookmarkBtn.isInitialized) {
             bookmarkBtn.text = if (added) "⚑" else "⚐"
             applyReadingStyle()
+            updateBookmarkRibbon(added)
         }
         Toast.makeText(
             this,
             if (added) "Capítulo ${index + 1} marcado" else "Marcador removido",
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+
+    private fun selectedBookmarkColor(themeAccent: Int): Int {
+        val palette = intArrayOf(Color.rgb(214, 75, 75), Color.rgb(232, 145, 55), Color.rgb(225, 190, 65), Color.rgb(76, 151, 112), Color.rgb(91, 133, 205))
+        val choice = globalPrefs.getInt("epub_bookmark_color", -1)
+        return if (choice in palette.indices) palette[choice] else themeAccent
+    }
+
+    private fun updateBookmarkRibbon(animate: Boolean) {
+        if (!::bookmarkRibbon.isInitialized) return
+        val marked = isBookmarked(chapter)
+        val accent = when (theme) { 1 -> Color.parseColor("#F2C94C"); 2 -> Color.parseColor("#A47B28"); else -> Color.parseColor("#B0892A") }
+        bookmarkRibbon.setColor(selectedBookmarkColor(accent))
+        bookmarkRibbon.animate().cancel()
+        if (marked) {
+            bookmarkRibbon.visibility = View.VISIBLE
+            if (animate) {
+                bookmarkRibbon.translationY = -dp(58).toFloat()
+                bookmarkRibbon.alpha = 0f
+                bookmarkRibbon.animate().translationY(0f).alpha(1f).setDuration(430)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator(1.5f)).start()
+            } else { bookmarkRibbon.translationY = 0f; bookmarkRibbon.alpha = 1f }
+        } else if (bookmarkRibbon.visibility == View.VISIBLE && animate) {
+            bookmarkRibbon.animate().translationY(-dp(58).toFloat()).alpha(0f).setDuration(260)
+                .withEndAction { bookmarkRibbon.visibility = View.GONE }.start()
+        } else {
+            bookmarkRibbon.visibility = View.GONE
+            bookmarkRibbon.translationY = -dp(58).toFloat()
+            bookmarkRibbon.alpha = 0f
+        }
+    }
+
+    private class BookmarkRibbonView(context: android.content.Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val path = Path()
+        private var ribbonColor = Color.rgb(176, 137, 42)
+        init { setLayerType(View.LAYER_TYPE_SOFTWARE, null) }
+        fun setColor(color: Int) { ribbonColor = color; invalidate() }
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            path.reset(); path.moveTo(0f, 0f); path.lineTo(w, 0f); path.lineTo(w, h * .78f)
+            path.lineTo(w * .5f, h * .62f); path.lineTo(0f, h * .78f); path.close()
+            paint.color = ribbonColor
+            paint.setShadowLayer(3f * resources.displayMetrics.density, 0f, 2f * resources.displayMetrics.density, 0x55000000)
+            canvas.drawPath(path, paint)
+        }
     }
 
     private fun cleanChapterTitle(rawTitle: String, index: Int): String {
