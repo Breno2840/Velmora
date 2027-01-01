@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.LruCache
 import android.os.Environment
 import android.provider.Settings
 import android.text.Editable
@@ -59,6 +60,11 @@ class MainActivity : Activity() {
     private val trackColor = VelmoraUi.Track
 
     private val executor = Executors.newSingleThreadExecutor()
+    // Keep decoded library covers available while the Activity recreates rows on return.
+    private val coverCache = object : LruCache<String, android.graphics.Bitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap): Int =
+            (value.byteCount / 1024).coerceAtLeast(1)
+    }
     private lateinit var library: LinearLayout
     private lateinit var tabsRow: LinearLayout
     private lateinit var searchBar: LinearLayout
@@ -465,6 +471,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun coverCacheKey(item: MangaItem): String {
+        val source = if (item.contentType == "epub") File(item.contentPath) else File(item.sourcePath)
+        val firstPage = item.pageFiles.firstOrNull()?.let(::File)
+        return buildString {
+            append(item.id).append('|')
+            append(item.contentType).append('|')
+            append(source.absolutePath).append('|')
+            append(source.lastModified()).append('|').append(source.length()).append('|')
+            if (firstPage != null) {
+                append(firstPage.absolutePath).append('|')
+                append(firstPage.lastModified()).append('|').append(firstPage.length())
+            }
+        }
+    }
+
     private fun buildBookRow(item: MangaItem): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -487,7 +508,11 @@ class MainActivity : Activity() {
         }
         coverFrame.addView(coverImage, FrameLayout.LayoutParams(-1, -1))
 
-        if (item.contentType == "epub") {
+        val coverKey = coverCacheKey(item)
+        val cachedCover = coverCache.get(coverKey)
+        if (cachedCover != null && !cachedCover.isRecycled) {
+            coverImage.setImageBitmap(cachedCover)
+        } else if (item.contentType == "epub") {
             coverFrame.background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.rgb(48, 42, 34), Color.rgb(26, 24, 21))
@@ -516,9 +541,12 @@ class MainActivity : Activity() {
                     while (bounds.outWidth / sample > 420 || bounds.outHeight / sample > 620) {
                         sample *= 2
                     }
-                    val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                    BitmapFactory.decodeFile(cover.absolutePath, options)
+                    BitmapFactory.decodeFile(
+                        cover.absolutePath,
+                        BitmapFactory.Options().apply { inSampleSize = sample }
+                    )
                 }.getOrNull()
+                if (bitmap != null) coverCache.put(coverKey, bitmap)
                 runOnUiThread {
                     if (bitmap != null && coverImage.parent != null && !isFinishing && !isDestroyed) {
                         coverImage.setImageBitmap(bitmap)
@@ -532,6 +560,7 @@ class MainActivity : Activity() {
                 val bitmap = runCatching {
                     MangaLibraryStore.loadPageBitmap(this@MainActivity, item, 0, 360)
                 }.getOrNull()
+                if (bitmap != null) coverCache.put(coverKey, bitmap)
                 runOnUiThread {
                     if (bitmap != null && coverImage.parent != null && !isFinishing && !isDestroyed) {
                         coverImage.setImageBitmap(bitmap)
