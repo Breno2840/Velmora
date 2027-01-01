@@ -1,3 +1,9 @@
+## 01/01/2027 — Legibilidade das configurações
+
+- Aumentada a tipografia dos nomes, descrições e opções para melhorar a leitura.
+- Reduzidas as margens laterais e ampliados os espaçamentos internos dos cartões, aproveitando melhor a largura disponível.
+- Reforçada a separação visual entre as seções sem adicionar elementos desnecessários.
+
 ## 01/01/2027 — Painel de estatísticas e histórico diário
 
 - Reformulada a tela “Sua jornada” com hierarquia visual mais clara e cartões de leitura.
