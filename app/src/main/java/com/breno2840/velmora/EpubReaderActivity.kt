@@ -226,26 +226,13 @@ class EpubReaderActivity : FragmentActivity() {
             setOnClickListener { showMoreMenu(this) }
         }
         topBar.addView(titleView, LinearLayout.LayoutParams(0, dp(36), 1f))
-        fontAction = action("Aa", 16) { showAppearance() }.apply {
-            setTextColor(Color.WHITE)
-            contentDescription = "Fonte e aparência"
-            minWidth = dp(36)
-        }
-        themeAction = action("☼", 21) {
-            theme = (theme + 1) % 3
-            prefs.edit().putInt("theme", theme).apply()
-            globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
-            applyReadingStyle()
+        bookmarkBtn = action(if (isCurrentPageBookmarked()) "⚑" else "⚐", 19) {
+            toggleBookmark()
         }.apply {
-            setTextColor(Color.WHITE)
-            contentDescription = "Mudar aparência do livro"
-            minWidth = dp(36)
+            contentDescription = "Marcar esta página"
+            minWidth = dp(40)
         }
-        topBar.addView(fontAction, LinearLayout.LayoutParams(dp(38), dp(36)))
-        topBar.addView(themeAction, LinearLayout.LayoutParams(dp(38), dp(36)))
-        bookmarkBtn = action(if (isBookmarked(chapter)) "⚑" else "⚐", 19) {
-            toggleBookmark(chapter)
-        }
+        topBar.addView(bookmarkBtn, LinearLayout.LayoutParams(dp(42), dp(38)))
 
         val topPillWidth = minOf(
             (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 36,
@@ -300,6 +287,21 @@ class EpubReaderActivity : FragmentActivity() {
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
         metaRow.addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
+        fontAction = action("Aa", 16) { showAppearance() }.apply {
+            contentDescription = "Fonte e aparência"
+            minWidth = dp(38)
+        }
+        themeAction = action("☼", 21) {
+            theme = (theme + 1) % 3
+            prefs.edit().putInt("theme", theme).apply()
+            globalPrefs.edit().putInt(ReaderSettings.EPUB_THEME, theme).apply()
+            applyReadingStyle()
+        }.apply {
+            contentDescription = "Mudar aparência do livro"
+            minWidth = dp(38)
+        }
+        metaRow.addView(fontAction, LinearLayout.LayoutParams(dp(42), dp(38)))
+        metaRow.addView(themeAction, LinearLayout.LayoutParams(dp(42), dp(38)))
         bottomPanel.addView(metaRow)
 
 
@@ -374,7 +376,7 @@ class EpubReaderActivity : FragmentActivity() {
         val link = readiumLinkForChapter(chapter)
         if (link != null) navigator?.go(link, animated = false)
         MangaLibraryStore.updateProgress(this, bookId, chapter)
-        if (::bookmarkBtn.isInitialized) bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
+        updateBookmarkButton()
         updateBookmarkRibbon(false)
         updateCounter()
     }
@@ -495,11 +497,9 @@ class EpubReaderActivity : FragmentActivity() {
                                 val resolvedIndex = chapterIndexFor(locator) ?: chapter
                                 if (chapter != resolvedIndex) {
                                     chapter = resolvedIndex
-                                    if (::bookmarkBtn.isInitialized) {
-                                        bookmarkBtn.text = if (isBookmarked(chapter)) "⚑" else "⚐"
-                                    }
-                                    updateBookmarkRibbon(false)
                                 }
+                                updateBookmarkButton()
+                                updateBookmarkRibbon(false)
                                 MangaLibraryStore.updateEpubProgress(
                                     this@EpubReaderActivity,
                                     bookId,
@@ -638,13 +638,13 @@ class EpubReaderActivity : FragmentActivity() {
     private fun showMoreMenu(anchor: View) {
         val menu = android.widget.PopupMenu(this, anchor)
         menu.menu.add(0, 1, 1, "Sumário e Marcadores")
-        menu.menu.add(0, 2, 2, if (isBookmarked(chapter)) "Remover marcador" else "Marcar este capítulo")
+        menu.menu.add(0, 2, 2, if (isCurrentPageBookmarked()) "Remover marcador da página" else "Marcar esta página")
         menu.menu.add(0, 3, 3, "Alternar tema (Claro / Escuro / Sépia)")
         menu.menu.add(0, 4, 4, "Aparência e Fonte (Aa)")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showContents()
-                2 -> toggleBookmark(chapter)
+                2 -> toggleBookmark()
                 3 -> {
                     theme = (theme + 1) % 3
                     prefs.edit().putInt("theme", theme).apply()
@@ -658,31 +658,58 @@ class EpubReaderActivity : FragmentActivity() {
         menu.show()
     }
 
-    private fun bookmarkedChapters(): MutableSet<Int> {
-        val raw = prefs.getStringSet("bookmarks", emptySet()) ?: emptySet()
-        return raw.mapNotNull { it.toIntOrNull() }.toMutableSet()
+    private fun currentBookmarkKey(): String? {
+        val locator = currentLocator ?: return null
+        val href = locator.href.toString()
+        val progression = locator.locations.progression
+        val position = locator.locations.position
+        val anchor = progression?.let { "p:${(it * 100000.0).toInt()}" }
+            ?: position?.let { "i:$it" }
+            ?: return null
+        return "$href#$anchor"
     }
 
-    private fun isBookmarked(index: Int): Boolean = bookmarkedChapters().contains(index)
+    private fun bookmarkedPages(): MutableSet<String> {
+        val raw = prefs.getStringSet("bookmark_pages", emptySet()) ?: emptySet()
+        return raw.toMutableSet()
+    }
 
-    private fun toggleBookmark(index: Int) {
-        val set = bookmarkedChapters()
-        val added = if (set.contains(index)) {
-            set.remove(index)
+    private fun isCurrentPageBookmarked(): Boolean {
+        val key = currentBookmarkKey() ?: return false
+        return bookmarkedPages().contains(key)
+    }
+
+    private fun updateBookmarkButton() {
+        if (!::bookmarkBtn.isInitialized) return
+        bookmarkBtn.text = if (isCurrentPageBookmarked()) "⚑" else "⚐"
+        bookmarkBtn.contentDescription = if (isCurrentPageBookmarked()) {
+            "Remover marcador desta página"
+        } else {
+            "Marcar esta página"
+        }
+        if (::rootLayout.isInitialized) applyReadingStyle()
+    }
+
+    private fun toggleBookmark() {
+        val key = currentBookmarkKey()
+        if (key == null) {
+            Toast.makeText(this, "Aguarde a página terminar de carregar.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val set = bookmarkedPages()
+        val added = if (set.contains(key)) {
+            set.remove(key)
             false
         } else {
-            set.add(index)
+            set.add(key)
             true
         }
-        prefs.edit().putStringSet("bookmarks", set.map { it.toString() }.toSet()).apply()
-        if (::bookmarkBtn.isInitialized) {
-            bookmarkBtn.text = if (added) "⚑" else "⚐"
-            applyReadingStyle()
-            updateBookmarkRibbon(added)
-        }
+        prefs.edit().putStringSet("bookmark_pages", set).apply()
+        updateBookmarkButton()
+        updateBookmarkRibbon(added)
         Toast.makeText(
             this,
-            if (added) "Capítulo ${index + 1} marcado" else "Marcador removido",
+            if (added) "Página marcada" else "Marcador removido",
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -696,7 +723,7 @@ class EpubReaderActivity : FragmentActivity() {
 
     private fun updateBookmarkRibbon(animate: Boolean) {
         if (!::bookmarkRibbon.isInitialized) return
-        val marked = isBookmarked(chapter)
+        val marked = isCurrentPageBookmarked()
         val accent = when (theme) { 1 -> Color.parseColor("#F2C94C"); 2 -> Color.parseColor("#A47B28"); else -> Color.parseColor("#B0892A") }
         bookmarkRibbon.setColor(selectedBookmarkColor(accent))
         bookmarkRibbon.animate().cancel()
@@ -748,10 +775,8 @@ class EpubReaderActivity : FragmentActivity() {
     }
 
     private fun showContents() {
-        val marks = bookmarkedChapters()
         val labels = publication.chapters.mapIndexed { index, item ->
-            val mark = if (marks.contains(index)) "⚑  " else ""
-            "$mark${index + 1}. ${cleanChapterTitle(item.title, index)}"
+            "${index + 1}. ${cleanChapterTitle(item.title, index)}"
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Sumário e Marcadores")
@@ -762,8 +787,8 @@ class EpubReaderActivity : FragmentActivity() {
                 loadChapter()
                 dialog.dismiss()
             }
-            .setNeutralButton(if (isBookmarked(chapter)) "Remover marcador" else "Marcar página") { _, _ ->
-                toggleBookmark(chapter)
+            .setNeutralButton(if (isCurrentPageBookmarked()) "Remover marcador da página" else "Marcar esta página") { _, _ ->
+                toggleBookmark()
             }
             .setNegativeButton("Fechar", null)
             .show()
