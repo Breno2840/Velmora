@@ -55,13 +55,13 @@ class SettingsActivity : Activity() {
         }
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(17), dp(22), dp(34))
+            setPadding(dp(18), dp(18), dp(18), dp(38))
         }
         body.addView(VelmoraUi.text(this, "Seu espaço de leitura", 27, VelmoraUi.Text, true))
         body.addView(VelmoraUi.text(
             this,
             "Ajuste a experiência do Velmora ao seu jeito.",
-            13,
+            14,
             VelmoraUi.Muted
         ).apply { setPadding(0, dp(7), 0, dp(25)) })
 
@@ -80,15 +80,15 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(13), 0, 0, 0)
         }
-        themeInfo.addView(VelmoraUi.text(this, "Temas", 15, VelmoraUi.Text, true))
+        themeInfo.addView(VelmoraUi.text(this, "Temas", 17, VelmoraUi.Text, true))
         themeInfo.addView(VelmoraUi.text(this,
-            "Personalização visual em breve.", 11, VelmoraUi.Muted
+            "Personalização visual em breve.", 13, VelmoraUi.Muted
         ).apply { setPadding(0, dp(5), 0, 0) })
         themeCard.addView(themeInfo, LinearLayout.LayoutParams(0, -2, 1f))
         body.addView(themeCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         body.addView(VelmoraUi.section(this, "ANIMAÇÃO").apply {
-            setPadding(0, dp(28), 0, dp(10))
+            setPadding(0, dp(26), 0, dp(12))
         })
         val motion = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -97,11 +97,11 @@ class SettingsActivity : Activity() {
             background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Surface, 17)
         }
         val motionInfo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        motionInfo.addView(VelmoraUi.text(this, "Abertura dos livros", 14, VelmoraUi.Text, true))
+        motionInfo.addView(VelmoraUi.text(this, "Abertura dos livros", 16, VelmoraUi.Text, true))
         motionInfo.addView(VelmoraUi.text(
             this,
             "Efeito ao tocar em um livro da estante.",
-            11,
+            13,
             VelmoraUi.Muted
         ).apply { setPadding(0, dp(5), 0, 0) })
         motion.addView(motionInfo, LinearLayout.LayoutParams(0, -2, 1f))
@@ -117,7 +117,7 @@ class SettingsActivity : Activity() {
         body.addView(motion)
 
         body.addView(VelmoraUi.section(this, "LEITURA PADRÃO").apply {
-            setPadding(0, dp(28), 0, dp(10))
+            setPadding(0, dp(26), 0, dp(12))
         })
         val reading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -141,7 +141,7 @@ class SettingsActivity : Activity() {
         body.addView(reading)
 
         body.addView(VelmoraUi.section(this, "SEU RITMO").apply {
-            setPadding(0, dp(28), 0, dp(10))
+            setPadding(0, dp(26), 0, dp(12))
         })
         val stats = row("Estatísticas e conquistas", "Tempo de leitura, sessões e recompensas")
         stats.isClickable = true
@@ -150,7 +150,7 @@ class SettingsActivity : Activity() {
         body.addView(stats)
 
         body.addView(VelmoraUi.section(this, "SOBRE").apply {
-            setPadding(0, dp(28), 0, dp(10))
+            setPadding(0, dp(26), 0, dp(12))
         })
         val about = row("Sobre o Velmora", "Créditos, bibliotecas utilizadas e licenças")
         about.isClickable = true
@@ -175,20 +175,20 @@ class SettingsActivity : Activity() {
 
     private fun row(title: String, detail: String) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(15), dp(16), dp(15))
-        background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Surface, 17)
-        addView(VelmoraUi.text(this@SettingsActivity, title, 14, VelmoraUi.Text, true))
-        addView(VelmoraUi.text(this@SettingsActivity, detail, 11, VelmoraUi.Muted).apply {
+        setPadding(dp(18), dp(18), dp(18), dp(18))
+        background = VelmoraUi.card(this@SettingsActivity, VelmoraUi.Surface, 19, true)
+        addView(VelmoraUi.text(this@SettingsActivity, title, 16, VelmoraUi.Text, true))
+        addView(VelmoraUi.text(this@SettingsActivity, detail, 13, VelmoraUi.Muted).apply {
             setPadding(0, dp(5), 0, 0)
         })
     }
 
     private fun settingSwitch(value: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
         text = value
-        textSize = 14f
+        textSize = 15f
         setTextColor(VelmoraUi.Text)
         isChecked = checked
-        setPadding(dp(2), dp(7), dp(2), dp(7))
+        setPadding(dp(4), dp(11), dp(4), dp(11))
         buttonTintList = ColorStateList.valueOf(VelmoraUi.Primary)
         setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
     }
