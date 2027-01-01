@@ -398,3 +398,6 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Reorganizados cabeçalho, identidade do aplicativo e navegação inferior.
 - Preservado o modo de lombadas em uma lista vertical própria.
 - Mantidos os formatos, importação, leitura offline, progresso e arquivos originais.
+
+## 01/01/2027 — Contraste dos controles do leitor EPUB
+- Ajustada a cor dos controles de fonte (Aa) e tema (sol) para acompanhar o texto do tema ativo, mantendo contraste nos temas claro, sépia e escuro.
