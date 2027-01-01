@@ -1,3 +1,8 @@
+## 01/01/2027 — Maior confiabilidade na verificação de atualizações
+- Adicionada consulta alternativa ao feed público de versões do GitHub quando a API REST estiver indisponível ou limitada.
+- Mantida a consulta principal pela API, incluindo suporte às versões beta e download do APK publicado.
+- Melhorado o diagnóstico quando as duas fontes de atualização falham.
+
 ## 01/01/2027 — Marcadores por página e controles reorganizados
 - O marcador EPUB agora é associado à posição de leitura atual, em vez de marcar o capítulo inteiro.
 - A fita visual acompanha a página atual e é atualizada ao navegar dentro do mesmo capítulo.
