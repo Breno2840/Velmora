@@ -1,3 +1,9 @@
+## 01/01/2027 — Marcadores por página e controles reorganizados
+- O marcador EPUB agora é associado à posição de leitura atual, em vez de marcar o capítulo inteiro.
+- A fita visual acompanha a página atual e é atualizada ao navegar dentro do mesmo capítulo.
+- O botão de marcador fica sozinho na pílula superior, ao lado do título do livro.
+- Os controles de fonte (Aa) e tema (sol) foram movidos para a pílula inferior, junto ao indicador de progresso.
+
 ## 01/01/2027 — Legibilidade das configurações
 
 - Aumentada a tipografia dos nomes, descrições e opções para melhorar a leitura.
