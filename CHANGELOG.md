@@ -399,5 +399,10 @@ Os formatos serão adicionados gradualmente, mantendo a base atual funcional. A 
 - Preservado o modo de lombadas em uma lista vertical própria.
 - Mantidos os formatos, importação, leitura offline, progresso e arquivos originais.
 
+## 01/01/2027 — Marcador físico no leitor EPUB
+- Adicionada fita visual na borda da página, com animação suave ao marcar e desmarcar capítulos.
+- Incluída escolha entre cor automática (tema atual) e cinco cores fixas: vermelho, laranja, dourado, verde e azul.
+- A preferência de cor é compartilhada entre publicações e os marcadores existentes são preservados.
+
 ## 01/01/2027 — Contraste dos controles do leitor EPUB
 - Ajustada a cor dos controles de fonte (Aa) e tema (sol) para acompanhar o texto do tema ativo, mantendo contraste nos temas claro, sépia e escuro.
